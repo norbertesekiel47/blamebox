@@ -97,6 +97,11 @@ def fixed_fisher(world: World, seed: int, kind: str, alpha: float, correct: bool
     return _cant_tell(f"{len(guilty)} changes stood out")
 
 
+def fixed_settings(world: World, seed: int, overrides: dict[str, Any]) -> Settings:
+    """A fixed design has one round of trials at the smallest budget, so one look has to do."""
+    return replace(settings_for(world, seed), **{"looks": 1, **overrides})
+
+
 def fixed_same_maths(world: World, seed: int, kind: str, overrides: dict[str, Any]) -> Verdict:
     """A fixed design scored by `infer`, with its own thresholds for being sure.
 
@@ -105,7 +110,7 @@ def fixed_same_maths(world: World, seed: int, kind: str, overrides: dict[str, An
     the certainty Blamebox asks for would be out of reach, and they get a tuned one instead.
     """
     _run_design(world, seed, _design(world, kind, seed))
-    settings = replace(settings_for(world, seed), **{"looks": 1, **overrides})
+    settings = fixed_settings(world, seed, overrides)
     verdict = decide(world.history, infer(world.history, settings), settings)
     return verdict or _cant_tell("not sure enough")
 

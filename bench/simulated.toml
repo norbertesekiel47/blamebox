@@ -1,23 +1,29 @@
 # The simulated benchmark: cases, budgets, seeds and method settings.
 #
 # Committed before the held-out seeds were run. Everything below was tuned on development seeds
-# only: the simpler methods by bench/tune.py on seeds 0 to 39, Blamebox by hand on 0 to 99.
+# only: the simpler methods by bench/tune.py on seeds 0 to 39, Blamebox by hand on 0 to 279.
 #
-# This is the third held-out run. The first, on seeds from 1,000,000, was at commit f80bc32. After
-# seeing it, three things changed in Blamebox, all chosen on development seeds 0 to 47:
-#   - "no regression" now means that a drop of 10 points or more is less than 10% likely. Before, it
-#     took 97% certainty that there was no drop at all.
-#   - while "no regression" is the most likely explanation, only good and bad are run
-#   - crashes are searched for a cause
-# A review asked for tasks that are harder or easier than the engine expects, so five cases were
-# added ("hard tasks" and "easy tasks").
+# This is the fourth held-out run. Every run has new seeds. Budgets, metrics and goals never changed.
 #
-# The second run, on seeds from 2,000,000, was at commit 13a6eef. It was unfair to the simpler
-# methods that use Blamebox's scoring. The new meaning of "no regression" came with a new threshold,
-# and theirs had never been tuned: where nothing regressed, the best of them fell from 83% right to
-# 46% at the smallest budget. So all simpler methods were tuned again, that threshold included.
-# Blamebox did not change, except that its best guess now also says "no regression" when that is
-# more likely than not. Budgets and metrics are the same in all three runs. The seeds are new.
+# 1. Seeds from 1,000,000, commit f80bc32. After seeing it, three things changed in Blamebox:
+#      - "no regression" now means that a drop of 10 points or more is less than 10% likely.
+#        Before, it took 97% certainty that there was no drop at all.
+#      - while "no regression" is the most likely explanation, only good and bad are run
+#      - crashes are searched for a cause
+#    A review asked for tasks that are harder or easier than the engine expects. Five cases were
+#    added ("hard tasks" and "easy tasks").
+# 2. Seeds from 2,000,000, commit 13a6eef. Unfair to the simpler methods that use Blamebox's
+#    scoring: the new rule for "no regression" came with a threshold that was never tuned for them.
+#    All simpler methods were tuned again. The search did not change.
+# 3. Seeds from 3,000,000, commit 843439e. A second review then found three kinds of regression that
+#    the search could not describe, and that the plan did not have. Blamebox changed:
+#      - two culprits can hurt different tasks
+#      - two changes can need each other while nothing got worse, alone or beside a real culprit
+#      - a regression can sit in one or two tasks. A config is only cleared after two looks at
+#        every task, and if no single task lost more than 50 points
+#    Seven kinds of case were added: "breaks a single task", "breaks two tasks", "some bad batches",
+#    "on different tasks", "two need each other", "many bad batches", and "beside two that need each
+#    other". All simpler methods were tuned again on the longer list.
 #
 # Reported per case and budget by blamebox.simbench:
 #   right      the verdict is exactly the planted cause. Naming half of a pair is not right.
@@ -47,7 +53,7 @@ first = 0
 worlds = 100
 
 [seeds.held-out]
-first = 3_000_000
+first = 4_000_000
 worlds = 200
 
 [method.blamebox]
@@ -67,31 +73,31 @@ worlds = 200
 
 [method."delta debugging".at]
 1 = { alpha = 0.2, controls = 5, repeats = 1 }
-2 = { alpha = 0.1, controls = 5, repeats = 9 }
+2 = { alpha = 0.1, controls = 8, repeats = 4 }
 4 = { alpha = 0.05, controls = 12, repeats = 9 }
 
 [method."delta debugging + recheck".at]
 1 = { alpha = 0.2, controls = 5, repeats = 1 }
 2 = { alpha = 0.2, controls = 5, repeats = 9 }
-4 = { alpha = 0.02, controls = 8, repeats = 9 }
+4 = { alpha = 0.05, controls = 12, repeats = 4 }
 
 # The fixed designs again, scored with Blamebox's own maths. They separate what choosing trials
 # adds from what the scoring adds.
 
 [method."leave-one-out + our maths".at]
-1 = { sure = 0.5, evidence_over_chance = 1.0, sure_nothing = 0.2 }
+1 = { sure = 0.5, evidence_over_chance = 1.0, sure_nothing = 0.4 }
 2 = { sure = 0.5, evidence_over_chance = 1.0, sure_nothing = 0.2 }
-4 = { sure = 0.4, evidence_over_chance = 1.0, sure_nothing = 0.05 }
+4 = { sure = 0.6, evidence_over_chance = 1.0, sure_nothing = 0.2 }
 
 [method."add-one-in + our maths".at]
-1 = { sure = 0.5, evidence_over_chance = 1.0, sure_nothing = 0.4 }
-2 = { sure = 0.4, evidence_over_chance = 1.0, sure_nothing = 0.2 }
-4 = { sure = 0.4, evidence_over_chance = 1.0, sure_nothing = 0.3 }
+1 = { sure = 0.5, evidence_over_chance = 1.0, sure_nothing = 0.5 }
+2 = { sure = 0.4, evidence_over_chance = 1.0, sure_nothing = 0.3 }
+4 = { sure = 0.5, evidence_over_chance = 1.0, sure_nothing = 0.2 }
 
 [method."random mixes + our maths".at]
-1 = { sure = 0.6, evidence_over_chance = 1.0, sure_nothing = 0.3 }
-2 = { sure = 0.4, evidence_over_chance = 5.0, sure_nothing = 0.2 }
-4 = { sure = 0.5, evidence_over_chance = 5.0, sure_nothing = 0.1 }
+1 = { sure = 0.6, evidence_over_chance = 1.0, sure_nothing = 0.4 }
+2 = { sure = 0.5, evidence_over_chance = 5.0, sure_nothing = 0.3 }
+4 = { sure = 0.5, evidence_over_chance = 1.0, sure_nothing = 0.2 }
 
 # --- One change is to blame
 [[case]]
