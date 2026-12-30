@@ -3,6 +3,8 @@
 import json
 import re
 import shutil
+import subprocess
+import sys
 from collections.abc import Callable
 from dataclasses import replace
 from html.parser import HTMLParser
@@ -15,7 +17,7 @@ import blamebox.harbor_trials
 from blamebox.cli import main
 from blamebox.config import Mix
 from blamebox.containerbench import pretend
-from blamebox.runner import Launch, Outcome, Task
+from blamebox.runner import Launch, Outcome, Task, read_json, save_json
 
 GOOD, BAD = "bench/container/good.yaml", "bench/container/bad.yaml"
 SECRET = "sk-do-not-print-me"
@@ -166,9 +168,9 @@ def test_carrying_on_says_what_a_crash_cost(
     log.write_text("".join(line for i, line in enumerate(lines) if i not in ends[-3:]))
     capsys.readouterr()
     assert main(command(out)) == 0
-    assert "3 were cut off, and count as spent." in capsys.readouterr().out
+    assert "Cut off, and counted as spent: 3." in capsys.readouterr().out
     assert main(command(out)) == 0
-    assert "cut off" not in capsys.readouterr().out
+    assert "Cut off" not in capsys.readouterr().out
 
 
 def test_a_budget_that_was_too_small_can_be_raised(
@@ -222,6 +224,7 @@ def test_a_setup_that_never_runs_has_no_lead(fake: Fake, tmp_path: Path) -> None
     text = Page((tmp_path / "report.html").read_text()).text
     assert "Every trial crashed" in text
     assert "best lead" not in text
+    assert "chance it is involved" not in text
 
 
 def test_the_example_fits_the_default_limits() -> None:
@@ -317,6 +320,8 @@ def test_report_can_be_written_while_a_run_is_going(
         ("agent: x\nprompt: missing.md", "missing.md"),
         ("agent: x\n1: 2", "unknown field 1"),
         ("agent: x\nversion: 2.10", "put the version in quotes"),
+        ("agent: x\nversion: 010", "put the version in quotes"),
+        ("agent: x\nmodel: 5", "put the model in quotes"),
         ("", "should be a YAML mapping"),
     ],
 )
@@ -328,6 +333,132 @@ def test_a_bad_config_gets_a_message(
     said = capsys.readouterr().err
     assert says in said
     assert str(tmp_path) in said
+
+
+@pytest.mark.parametrize(
+    ("line", "says"),
+    [
+        ("agent: claude-cod", "Agent name claude-cod is not valid"),
+        ("agent: claude-code\nsettings: {max_turn: 3}", "Unknown option 'max_turn'"),
+        ('agent: claude-code\nenv: {KEY: "${NOBODY_SET_THIS}"}', "'NOBODY_SET_THIS' not found"),
+        ("agent: claude-code\nmcp_servers: [{name: d, transport: http}]", "'url' is required"),
+        ("import_path: no_such_module:Agent", "No module named 'no_such_module'"),
+    ],
+)
+def test_a_config_harbor_cannot_use_is_refused_before_anything_runs(
+    fake: Fake, tmp_path: Path, capsys: pytest.CaptureFixture[str], line: str, says: str
+) -> None:
+    (tmp_path / "bad.yaml").write_text(line)
+    bad = str(tmp_path / "bad.yaml")
+    assert main(command(tmp_path / "run", bad=bad)) == 2
+    said = capsys.readouterr().err
+    assert "the bad config will not start. Harbor refuses this config" in said
+    assert says in said
+    assert main(["plan", GOOD, bad, "--tasks", "bench/tasks"]) == 2
+    printed = capsys.readouterr().out
+    assert "A run would be refused" in printed
+    assert says in printed
+    assert not fake.launched
+
+
+def test_a_limit_can_be_raised_but_not_lowered(
+    fake: Fake, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(command(tmp_path)) == 0
+    launched = len(fake.launched)
+    assert main(command(tmp_path, "--max-trials", "200")) == 2
+    assert "holds a run with --max-trials 300. A limit can be raised" in capsys.readouterr().err
+    assert len(fake.launched) == launched
+
+
+@pytest.mark.parametrize("name", ["run.json", "verdict.json"])
+def test_a_damaged_file_is_named(
+    fake: Fake, tmp_path: Path, capsys: pytest.CaptureFixture[str], name: str
+) -> None:
+    assert main(command(tmp_path)) == 0
+    (tmp_path / name).write_text('{"half')
+    assert main(["report", str(tmp_path)]) == 2
+    assert f"{tmp_path / name} is damaged" in capsys.readouterr().err
+    if name == "run.json":
+        assert main(command(tmp_path)) == 2
+        (tmp_path / name).unlink()
+    assert main(command(tmp_path)) == 0
+
+
+def test_a_kill_while_saving_keeps_the_old_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "run.json"
+    save_json(path, {"whole": 1})
+
+    def killed(self: Path, text: str) -> int:
+        with self.open("w") as file:
+            file.write(text[:5])
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(Path, "write_text", killed)
+    with pytest.raises(KeyboardInterrupt):
+        save_json(path, {"whole": 2})
+    assert read_json(path) == {"whole": 1}
+
+
+def test_tied_changes_are_one_change(
+    fake: Fake, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The planted pair is the model and one prompt section: changes 1 and 3 of the plan."""
+    assert main(command(tmp_path, "--tie", "3,1")) == 0
+    printed = capsys.readouterr().out
+    assert "5 changes between good and bad" in printed
+    assert 'It was: model tied to prompt section "Finishing"' in printed
+    text = Page((tmp_path / "report.html").read_text()).text
+    assert "It was the model tied to" in text
+    assert "model and Finishing" in text
+    assert main(command(tmp_path)) == 2
+    assert "a different value for changes" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("numbers", ["1", "1,1", "1,9"])
+def test_a_tie_needs_two_changes_from_the_list(
+    capsys: pytest.CaptureFixture[str], numbers: str
+) -> None:
+    assert main(["plan", GOOD, BAD, "--tasks", "bench/tasks", "--tie", numbers]) == 2
+    assert "cannot tie" in capsys.readouterr().err
+
+
+def test_a_passed_dollar_limit_is_explained(fake: Fake, tmp_path: Path) -> None:
+    assert main(command(tmp_path)) == 0
+    verdict = json.loads((tmp_path / "verdict.json").read_text())
+    explained = "because trials that were already running cost more than expected"
+    assert explained not in Page((tmp_path / "report.html").read_text()).text
+    (tmp_path / "verdict.json").write_text(json.dumps({**verdict, "dollars": 10.5}))
+    assert main(["report", str(tmp_path)]) == 0
+    assert explained in Page((tmp_path / "report.html").read_text()).text
+
+
+def test_changes_that_need_each_other_are_mentioned_and_not_blamed(
+    fake: Fake, tmp_path: Path
+) -> None:
+    assert main(command(tmp_path)) == 0
+    verdict = json.loads((tmp_path / "verdict.json").read_text())
+    clear = {"outcome": "no regression", "kind": "split", "confirmation": None}
+    (tmp_path / "verdict.json").write_text(json.dumps({**verdict, **clear}))
+    assert main(["report", str(tmp_path)]) == 0
+    source = (tmp_path / "report.html").read_text()
+    text = Page(source).text
+    assert "Nothing got worse" in text
+    assert "need each other: each breaks the agent without the other" in text
+    assert "guilty" not in source.partition("<body")[2]
+
+
+def test_the_version_and_the_module_answer(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as stop:
+        main(["--version"])
+    assert stop.value.code == 0
+    assert re.match(r"blamebox \d", capsys.readouterr().out)
+    done = subprocess.run(
+        [sys.executable, "-m", "blamebox", "--version"], capture_output=True, text=True, check=False
+    )
+    assert done.stdout.startswith("blamebox ")
 
 
 def test_a_bad_task_folder_gets_a_message(capsys: pytest.CaptureFixture[str]) -> None:

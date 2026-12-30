@@ -14,10 +14,11 @@ from typing import Any
 
 import numpy as np
 
+from blamebox.config import TIED
 from blamebox.engine import Belief, Settings, Trial, infer
 from blamebox.explanations import Explanation, Kind, build_space
-from blamebox.runner import Launch, Outcome, read_log
-from blamebox.search import CRASHES, NOTHING_MUCH, RAISE_IT
+from blamebox.runner import Launch, Outcome, read_json, read_log
+from blamebox.search import CRASHES, NEED_EACH_OTHER, NOTHING_MUCH, ONLY_HERE, RAISE_IT, sentence
 
 RESULT = {True: "pass", False: "fail", None: "crash"}
 WORDS = {"pass": "Passed", "fail": "Failed", "crash": "Crashed", "lost": "Cut off"}
@@ -67,13 +68,13 @@ class Run:
 
     @property
     def culprits(self) -> tuple[int, ...]:
-        return tuple(self.verdict["changes"]) if self.verdict else ()
+        named = self.verdict and self.verdict["kind"] != Kind.SPLIT
+        return tuple(self.verdict["changes"]) if self.verdict and named else ()
 
 
 def read_run(folder: Path) -> Run:
-    about = json.loads((folder / "run.json").read_text())
-    path = folder / "verdict.json"
-    verdict = json.loads(path.read_text()) if path.exists() else None
+    about, path = read_json(folder / "run.json"), folder / "verdict.json"
+    verdict = read_json(path) if path.exists() else None
     log = read_log(folder / "results.jsonl") if (folder / "results.jsonl").exists() else []
     tasks = about["tasks"]
     settings = Settings(len(about["changes"]), len(tasks), about["settings"]["max_trials"])
@@ -93,6 +94,9 @@ def read_run(folder: Path) -> Run:
 
 def _split(label: str) -> tuple[str, str]:
     """`skill "review"` is of the kind skill and called review. `model` is just the model."""
+    if TIED in label:
+        kinds, names = zip(*map(_split, label.split(TIED)), strict=True)
+        return " and ".join(kind for kind in kinds if kind), " and ".join(names)
     kind, quote, name = label.partition(' "')
     return ("", kind) if not quote else (kind, name.removesuffix('"'))
 
@@ -114,8 +118,10 @@ def _headline(run: Run) -> tuple[str, str]:
         return "Not finished yet", f"{searched} trials so far. Run the same command to carry on."
     sure = f"{100 * v['probability']:.0f}% likely after {searched} trials"
     sure += f", then checked with {run.fresh} new ones." if run.fresh else "."
-    if v["kind"] == Kind.NONE:
-        return "Nothing got worse", f"{sure} {NOTHING_MUCH[:1].upper()}{NOTHING_MUCH[1:]}."
+    if v["kind"] in (Kind.NONE, Kind.SPLIT):
+        both = (f"<b>{escape(run.labels[c])}</b>" for c in v["changes"])
+        needed = f" {sentence(NEED_EACH_OTHER.format(*both))}" if v["changes"] else ""
+        return "Nothing got worse", f"{sure} {sentence(NOTHING_MUCH)}{needed}"
     if not names:
         top = int(run.beliefs[-1][1].probability.argmax())
         lead = build_space(len(run.labels)).explanations[top].describe(run.labels)
@@ -152,12 +158,17 @@ def _cost(run: Run) -> str:
         if unknown
         else ""
     )
+    over = (
+        ", passed because trials that were already running cost more than expected"
+        if run.dollars > settings["max_dollars"]
+        else ""
+    )
     return f"""
 <section>
   <h2>What it cost</h2>
   <p class=cost><strong>{len(run.log)} trials</strong> of at most {settings["max_trials"]},
   in {mixes} of the {2 ** len(run.labels)} possible mixes.
-  <strong>${run.dollars:.2f}</strong> of at most ${settings["max_dollars"]:.2f}.
+  <strong>${run.dollars:.2f}</strong> of at most ${settings["max_dollars"]:.2f}{over}.
   <strong>{minutes:.0f} minutes</strong> of agent time, with {settings["parallel"]} trials
   at once.{guess}</p>
 </section>"""
@@ -204,7 +215,7 @@ def _mixes(run: Run) -> Mixes:
         kind = Kind(run.verdict["kind"])
         if len(run.culprits) == 2:
             names[guilty], names[bad ^ guilty] = "Good plus both", "Bad without both"
-        broken = [c for c in everything if _broken_by(Explanation(kind, run.culprits), c)]
+        broken = [c for c in everything if Explanation(kind, run.culprits).breaks(c)]
         without, having = {
             Kind.ONE: ("Without it", "With it"),
             Kind.TOGETHER: ("With one or neither", "With both"),
@@ -216,11 +227,6 @@ def _mixes(run: Run) -> Mixes:
     if run.about_crashes:
         return Mixes(groups, names, tally, ("pass", "fail"), ("pass", "fail", "crash", "lost"))
     return Mixes(groups, names, tally, ("pass",), ("pass", "fail"))
-
-
-def _broken_by(culprit: Explanation, config: int) -> bool:
-    present = [bool(config >> c & 1) for c in culprit.changes]
-    return any(present) if culprit.kind is Kind.EITHER else all(present)
 
 
 def _switches(run: Run, config: int) -> str:
@@ -272,8 +278,11 @@ def _confirmation(run: Run, mixes: Mixes) -> str:
     c = run.verdict and run.verdict["confirmation"]
     if not run.verdict or not c:
         return ""
-    short, _, meaning = run.verdict["confirmation_summary"].partition(": ")
-    more = f" {escape(meaning[:1].upper() + meaning[1:])}." if meaning else ""
+    short, _, meaning = run.verdict["confirmation_result"].partition(": ")
+    said = [sentence(s) for s in (meaning, run.verdict["confirmation_cut_short"]) if s]
+    if run.verdict["narrow"]:
+        said.append(ONLY_HERE.format(" and ".join(run.verdict["narrow"])))
+    more = "".join(f" {escape(s)}" for s in said)
     bad, guilty = 2 ** len(run.labels) - 1, sum(1 << c for c in run.culprits)
     return f"""
 <section>
@@ -354,11 +363,10 @@ def _chart(run: Run) -> str:
     heads = "".join(f"<th scope=col>{escape(name)}</th>" for name in names)
     data = _script_data({"trials": xs, "p": percent})
     opening = 2 * len(run.about["tasks"])
-    points = f"{100 * run.settings.small_drop:.0f} points"
     nothing = (
-        f""" It says that nothing got worse once a drop of {points} or more is less than 10% likely.
-  The line for "no regression" means no drop at all, so it can stay lower."""
-        if run.verdict and run.verdict["kind"] == Kind.NONE
+        """ It says that nothing got worse once a drop that matters is less than 10% likely. The
+  line for "no regression" means no drop at all, so it can stay lower."""
+        if run.verdict and run.verdict["kind"] in (Kind.NONE, Kind.SPLIT)
         else ""
     )
     return f"""
@@ -474,6 +482,8 @@ def _bank(run: Run, mixes: Mixes) -> str:
     It opens on the good config plus the culprit. Without a culprit it opens on the bad config.
     """
     k, blamed = len(run.labels), len(run.culprits)
+    if not mixes.count(list(mixes.names))[1]:
+        return ""  # nothing finished, so there is nothing to say about any change
     space, final = build_space(k), run.beliefs[-1][1]
     shown = sum(1 << c for c in run.culprits) or 2**k - 1
     items = ""
@@ -485,7 +495,7 @@ def _bank(run: Run, mixes: Mixes) -> str:
         )
         kind, name = _split(run.labels[i])
         # The label once on each large card. The small rows beside them read as the same thing.
-        likely = "" if blamed and i not in run.culprits else "<small>likely involved</small>"
+        likely = "" if blamed and i not in run.culprits else "<small>chance it is involved</small>"
         pressed = "true" if shown >> i & 1 else "false"
         items += (
             f'<li class="{"guilty" if i in run.culprits else ""}">'
@@ -504,7 +514,7 @@ def _bank(run: Run, mixes: Mixes) -> str:
     bars, broken = "", ""
     if run.verdict and blamed:
         culprit = Explanation(Kind(run.verdict["kind"]), run.culprits)
-        broken = "".join(str(int(_broken_by(culprit, c))) for c in range(2**k))
+        broken = "".join(str(int(culprit.breaks(c))) for c in range(2**k))
         for (title, configs), kind in zip(mixes.groups, ("good", "bad"), strict=True):
             hits, total = mixes.count(configs)
             bars += (

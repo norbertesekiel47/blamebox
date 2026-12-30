@@ -6,9 +6,12 @@ import subprocess
 import time
 from collections.abc import Callable
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
-from blamebox.config import Mix
+from pydantic import ValidationError
+
+from blamebox.config import ConfigError, Mix
 from blamebox.runner import Launch, Outcome, Task
 
 os.environ["HARBOR_TELEMETRY"] = "0"
@@ -35,6 +38,21 @@ def agent_config(mix: Mix, folder: Path) -> Any:
         kwargs=kwargs,
         env=mix.env,
     )
+
+
+def check(mix: Mix) -> None:
+    """Have Harbor build the agent, which starts nothing. It knows every agent's own options."""
+    from harbor.agents.factory import AgentFactory
+
+    try:
+        with TemporaryDirectory() as folder:
+            config = agent_config(mix, Path(folder))
+            AgentFactory.create_agent_from_config(config, logs_dir=Path(folder))
+    except ValidationError as error:  # its own text repeats the values, which could be private
+        problems = (f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in error.errors())
+        raise ConfigError(f"Harbor refuses this config. {'. '.join(problems)}") from None
+    except (ValueError, ImportError) as error:
+        raise ConfigError(f"Harbor refuses this config. {' '.join(str(error).split())}") from None
 
 
 def read_result(result: Any, seconds: float) -> Outcome:
@@ -69,7 +87,7 @@ def executor(
     paths = {task.name: task.path for task in tasks}
 
     async def execute(launch: Launch) -> Outcome:
-        began = time.monotonic()
+        began, created = time.monotonic(), False
         try:
             config = TrialConfig(
                 task=TaskConfig(path=paths[launch.task]),
@@ -77,9 +95,12 @@ def executor(
                 trials_dir=folder / "trials",
                 trial_name=launch.id,
             )
-            result = await (await Trial.create(config)).run()
+            trial = await Trial.create(config)
+            created = True
+            result = await trial.run()
         except Exception as error:  # Harbor records most failures. This is for the ones it raises.
-            return Outcome(None, None, (type(error).__name__,), round(time.monotonic() - began, 1))
+            cost = None if created else 0.0
+            return Outcome(None, cost, (type(error).__name__,), round(time.monotonic() - began, 1))
         return read_result(result, time.monotonic() - began)
 
     return execute

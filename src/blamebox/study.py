@@ -185,7 +185,7 @@ def summary(folder: Path) -> dict[str, Any]:
     saved = json.loads((folder / "verdict.json").read_text())
     return {
         "answer": saved["text"],
-        "confirmation": saved["confirmation_summary"],
+        "confirmation": saved["confirmation_result"],
         "trials": saved["trials"],
         "dollars": round(saved["dollars"], 2),
     }

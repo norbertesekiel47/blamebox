@@ -2,19 +2,28 @@
 
 import asyncio
 import json
+from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from harbor.models.trial.error_policy import policy_for
 
-from blamebox.config import ConfigError
+from blamebox.config import Config, ConfigError, compare, mix
 from blamebox.engine import Outcome, Settings, Trial
 from blamebox.explanations import Explanation, either, one, together
-from blamebox.harbor_trials import read_result
+from blamebox.harbor_trials import executor, read_result
 from blamebox.runner import Budget, Launch, Log, Runner, Task, find_tasks, read_log
 from blamebox.runner import Outcome as Ended
-from blamebox.search import CRASHES, compare_arms, confirm, confirmation_arms, search
+from blamebox.search import (
+    CRASHES,
+    compare_arms,
+    confirm,
+    confirmation_arms,
+    hardest_hit,
+    search,
+)
 
 TASKS = tuple(Task(f"task{i}", Path(f"task{i}"), f"content{i}") for i in range(4))
 SETTINGS = Settings(changes=4, tasks=4, max_trials=200)
@@ -290,14 +299,17 @@ def test_confirmation_uses_only_fresh_trials(tmp_path: Path) -> None:
     assert {launch.phase for launch in fresh} == {"confirm"}
     assert found.adding.healthy == found.removing.healthy == (12, 12)
     assert found.adding.harmed == found.removing.harmed == (0, 12)
-    assert found.summary == "confirmed"
+    assert found.result == "confirmed"
     assert found.adding.drop[1] > 0.6
 
 
 def test_a_check_cut_short_by_the_budget_says_so(tmp_path: Path) -> None:
     runner = make(tmp_path, Agent(), trials=22)
     found = asyncio.run(confirm(runner, one(2), SETTINGS, repeats=3))
-    assert found.summary == "confirmed. The trial budget was used up after 22 of 48 trials"
+    assert (found.result, found.cut_short) == (
+        "confirmed",
+        "the trial budget was used up after 22 of 48 trials",
+    )
 
 
 @pytest.mark.parametrize(
@@ -312,14 +324,38 @@ def test_confirmation_arms(culprit: Explanation, expected: tuple[int, ...]) -> N
     assert confirmation_arms(culprit, 4) == expected
 
 
-def test_a_second_hidden_culprit_shows_as_partly_confirmed() -> None:
-    """Named change 0, but change 1 breaks the agent as well: removing 0 repairs nothing."""
-    broken = {0b0001: False, 0b1111: False, 0b1110: False, 0: True}
-    trials = [Trial(c, 0, passed) for c, passed in broken.items()] * 20
+@pytest.mark.parametrize("same_tasks", [True, False])
+def test_a_second_culprit_is_not_kept_quiet(same_tasks: bool) -> None:
+    """Named change 0, but change 1 breaks the agent as well, on the same tasks or on others."""
+    trials = [
+        Trial(
+            config,
+            task,
+            not ((config & 1 and task < 2) or (config & 2 and (task < 2) == same_tasks)),
+        )
+        for config in (0b0001, 0b1111, 0b1110, 0)
+        for task in range(4)
+        for _ in range(6)
+    ]
     found = compare_arms(trials, one(0), 4)
     assert found.adding.holds
-    assert not found.removing.holds
-    assert found.summary.startswith("partly confirmed: it breaks the good config")
+    assert found.removing.holds is not same_tasks
+    assert "Something else is broken too" in found.result
+
+
+def test_damage_in_a_few_tasks_is_pointed_out() -> None:
+    cells = [(c, t) for c in (0, 1, 14, 15) for t in range(8)] * 3
+    one_task = [Trial(c, t, not (c & 1 and t == 5)) for c, t in cells]
+    assert hardest_hit(one_task, one(0), 8) == [5]
+    assert hardest_hit([replace(x, passed=not x.config & 1) for x in one_task], one(0), 8) == []
+    assert hardest_hit([replace(x, passed=True) for x in one_task], one(0), 8) == []
+
+
+def test_a_repair_that_is_not_clear_is_partly_confirmed() -> None:
+    passes = {0: 20, 0b0001: 8, 0b1111: 10, 0b1110: 15}
+    trials = [Trial(c, 0, i < n) for c, n in passes.items() for i in range(24)]
+    summary = compare_arms(trials, one(0), 4).result
+    assert summary.startswith("partly confirmed: it breaks the good config")
 
 
 def test_no_drop_is_not_confirmed() -> None:
@@ -327,7 +363,20 @@ def test_no_drop_is_not_confirmed() -> None:
     trials = [
         Trial(c, 0, i < n) for c, n in ((0, 20), (1, 18), (15, 18), (14, 20)) for i in range(30)
     ]
-    assert compare_arms(trials, one(0), 4).summary.startswith("not confirmed")
+    assert compare_arms(trials, one(0), 4).result.startswith("not confirmed")
+
+
+# --- Talking to Harbor ---------------------------------------------------------------------------
+
+
+def test_a_trial_that_was_never_created_costs_nothing(tmp_path: Path) -> None:
+    """Its task folder does not exist, so Harbor raises before anything starts."""
+    good = Config({("agent", ""): {"agent": "claude-code"}}, ())
+    bad = Config({("agent", ""): {"agent": "claude-code"}, ("model", ""): "x"}, ())
+    mixed = partial(mix, good, bad, compare(good, bad))
+    launch = Launch("a", "k", "search", 1, 0, "task0", 0)
+    ended = asyncio.run(executor(mixed, TASKS, tmp_path)(launch))
+    assert (ended.passed, ended.cost) == (None, 0.0)
 
 
 # --- Reading Harbor's results -------------------------------------------------------------------

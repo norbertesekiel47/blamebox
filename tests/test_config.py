@@ -4,7 +4,16 @@ from pathlib import Path
 
 import pytest
 
-from blamebox.config import Change, Config, ConfigError, compare, load, mix, split_sections
+from blamebox.config import (
+    SERVER_FIELDS,
+    Change,
+    Config,
+    ConfigError,
+    compare,
+    load,
+    mix,
+    split_sections,
+)
 
 GOOD_PROMPT = """You are careful.
 
@@ -117,7 +126,11 @@ def test_no_secret_is_ever_described(pair: tuple[Config, Config]) -> None:
         "mcp_servers: [{name: docs, headers: {X-Api: sk-live-12345678}}]",
         "mcp_servers: [{name: docs, args: [--token, abc]}]",
         "mcp_servers: [{name: docs, args: [--token=abc]}]",
-        "mcp_servers: [{name: docs, env: {SECRET: abc}}]",
+        "env: {DATABASE_URL: 'postgres://admin:hunter2@db/x'}",
+        "mcp_servers: [{name: docs, url: 'https://me:hunter2@docs.example/x'}]",
+        "mcp_servers: [{name: docs, headers: {Authorization: Basic aHVudGVyMg}}]",
+        "env: {NOTE: 'sk-live-12345678 ${HOME}'}",
+        "env: {API_KEY: 'hunter2 ${HOME}'}",
     ],
 )
 def test_refuses_a_secret_written_into_the_file(tmp_path: Path, where: str) -> None:
@@ -126,6 +139,46 @@ def test_refuses_a_secret_written_into_the_file(tmp_path: Path, where: str) -> N
     with pytest.raises(ConfigError, match="environment") as refusal:
         load(path)
     assert not any(s in str(refusal.value) for s in ("abc", "hunter2", "12345678"))
+
+
+@pytest.mark.parametrize(
+    "where",
+    [
+        "env: {API_KEY: '${MY_KEY}'}",
+        "env: {DATABASE_URL: '${DATABASE_URL}'}",
+        "mcp_servers: [{name: docs, headers: {Authorization: 'Bearer ${MY_KEY}'}}]",
+        "mcp_servers: [{name: docs, url: 'https://docs.example:8080/x@2'}]",
+    ],
+)
+def test_a_reference_to_a_secret_is_fine(tmp_path: Path, where: str) -> None:
+    path = tmp_path / "a.yaml"
+    path.write_text(f"agent: claude-code\n{where}\n")
+    load(path)
+
+
+def test_two_parts_with_one_name_are_refused(tmp_path: Path) -> None:
+    for folder in ("a", "b"):
+        (tmp_path / folder / "review").mkdir(parents=True)
+        (tmp_path / folder / "review" / "SKILL.md").write_text(folder)
+    path = tmp_path / "a.yaml"
+    path.write_text("agent: x\nskills: [a/review, b/review]")
+    with pytest.raises(ConfigError, match="two skills called review"):
+        load(path)
+    path.write_text("agent: x\nmcp_servers: [{name: docs, command: a}, {name: docs, command: b}]")
+    with pytest.raises(ConfigError, match="two MCP servers called docs"):
+        load(path)
+
+
+def test_an_mcp_server_takes_what_harbor_takes_and_nothing_else(tmp_path: Path) -> None:
+    from harbor.models.trial.config import MCPServerConfig
+
+    assert set(MCPServerConfig.model_fields) == SERVER_FIELDS
+    path = tmp_path / "a.yaml"
+    path.write_text(
+        "agent: claude-code\nmcp_servers: [{name: docs, command: d, env: {MODE: fast}}]"
+    )
+    with pytest.raises(ConfigError, match="no field env for an MCP server"):
+        load(path)
 
 
 def test_a_name_that_only_contains_a_secret_word_is_fine(tmp_path: Path) -> None:

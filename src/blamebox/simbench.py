@@ -113,7 +113,7 @@ def check_name(world: World, verdict: Verdict) -> str:
     world.max_trials = start + confirmation_size(world.tasks, CHECK_REPEATS)
     world.run_all([(c, t) for _ in range(CHECK_REPEATS) for t in range(world.tasks) for c in arms])
     found = compare_arms(world.history[start:], verdict.explanation, world.changes)
-    return found.summary.partition(":")[0]
+    return found.result.partition(":")[0]
 
 
 def play(job: tuple[Case, int], plan: Plan) -> list[Score]:

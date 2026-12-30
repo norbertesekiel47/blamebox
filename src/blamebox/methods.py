@@ -47,7 +47,7 @@ def blamebox(world: World, seed: int, overrides: dict[str, Any] | None = None) -
 
 def best_guess(history: list[Trial], settings: Settings) -> Verdict:
     """The leading explanation if it is more likely right than wrong. For when a budget runs out."""
-    relaxed = replace(settings, sure=0.5, sure_nothing=0.5, evidence_over_chance=0.0)
+    relaxed = replace(settings, sure=0.5, sure_nothing=0.5, evidence_over_chance=0.0, looks=0)
     return decide(history, infer(history, relaxed), relaxed) or _cant_tell("no clear leader")
 
 
@@ -105,7 +105,7 @@ def fixed_same_maths(world: World, seed: int, kind: str, overrides: dict[str, An
     the certainty Blamebox asks for would be out of reach, and they get a tuned one instead.
     """
     _run_design(world, seed, _design(world, kind, seed))
-    settings = replace(settings_for(world, seed), **overrides)
+    settings = replace(settings_for(world, seed), **{"looks": 1, **overrides})
     verdict = decide(world.history, infer(world.history, settings), settings)
     return verdict or _cant_tell("not sure enough")
 

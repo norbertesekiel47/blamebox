@@ -2,7 +2,6 @@
 
 import argparse
 import asyncio
-import json
 import math
 import sys
 from collections.abc import Sequence
@@ -11,19 +10,33 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
-from blamebox.config import Change, Config, ConfigError, Mix, compare, load, mix
+from blamebox.config import Change, Config, ConfigError, Mix, compare, load, mix, tie
 from blamebox.engine import Belief, Outcome, Settings, Trial, Verdict
-from blamebox.explanations import build_space
-from blamebox.runner import Budget, Launch, Log, Runner, Task, find_tasks, run_tag
+from blamebox.explanations import Kind, build_space
+from blamebox.runner import (
+    Budget,
+    Launch,
+    Log,
+    Runner,
+    Task,
+    find_tasks,
+    read_json,
+    run_tag,
+    save_json,
+)
 from blamebox.runner import Outcome as TrialOutcome
 from blamebox.search import (
     CRASHES,
+    NEED_EACH_OTHER,
     NOTHING_MUCH,
+    ONLY_HERE,
     RAISE_IT,
     Confirmation,
     confirm,
     confirmation_size,
+    hardest_hit,
     search,
+    sentence,
 )
 
 
@@ -107,16 +120,18 @@ class Study:
 
 
 LIMITS = ("max_trials", "max_dollars", "confirm_repeats")
-"""These may differ when a run carries on, so that a budget that was too small can be raised."""
+"""These may be raised when a run carries on, for a budget that was too small."""
+
+
+def _flag(setting: str) -> str:
+    return f"--{setting.replace('_', '-')}"
 
 
 def must_match(described: dict[str, Any]) -> dict[str, Any]:
     """The parts of a description that make two runs the same run, under names a user knows."""
-    fixed = {f"--{k.replace('_', '-')}": v for k, v in described["settings"].items()}
-    for limit in LIMITS:
-        del fixed[f"--{limit.replace('_', '-')}"]
     return {
-        **fixed,
+        **{_flag(k): v for k, v in described["settings"].items() if k not in LIMITS},
+        "changes": [c["label"] for c in described["changes"]],
         "good config": described["good"],
         "bad config": described["bad"],
         "tasks": [described["tasks"], described.get("task_contents")],
@@ -127,6 +142,10 @@ def _count(text: str) -> int:
     if not text.isdecimal() or int(text) < 1:
         raise argparse.ArgumentTypeError(f"should be a whole number above 0, not {text}")
     return int(text)
+
+
+def _numbers(text: str) -> tuple[int, ...]:
+    return tuple(_count(part.strip()) for part in text.split(","))
 
 
 def _dollars(text: str) -> float:
@@ -143,6 +162,7 @@ def _arguments() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="blamebox", description="Find which change made your coding agent worse."
     )
+    parser.add_argument("--version", action="version", version=f"blamebox {version('blamebox')}")
     commands = parser.add_subparsers(dest="command", required=True)
     for name, help_text in (
         ("plan", "list the changes and what a run may cost, without running anything"),
@@ -173,6 +193,15 @@ def _arguments() -> argparse.ArgumentParser:
             default=2,
             help="new trials per task and config to check the culprit with (default 2)",
         )
+        command.add_argument(
+            "--tie",
+            type=_numbers,
+            action="append",
+            default=[],
+            metavar="N,N",
+            help="treat these changes, by their number in the plan, as one. For parts that only "
+            "work together. Can be given more than once",
+        )
         command.add_argument("--seed", type=int, default=0)
         if name == "run":
             command.add_argument("--out", type=Path, required=True, help="folder for this run")
@@ -186,7 +215,7 @@ def _study(args: argparse.Namespace) -> Study:
     return Study(
         good=good,
         bad=bad,
-        changes=compare(good, bad),
+        changes=tie(compare(good, bad), args.tie),
         tasks=find_tasks(args.tasks),
         max_trials=args.max_trials,
         max_dollars=args.max_dollars,
@@ -195,6 +224,18 @@ def _study(args: argparse.Namespace) -> Study:
         confirm_repeats=args.confirm_repeats,
         seed=args.seed,
     )
+
+
+def refusal(study: Study) -> str | None:
+    """Why a run would be refused: a config Harbor cannot use, or limits that leave no room."""
+    from blamebox.harbor_trials import check
+
+    for side, config in (("good", 0), ("bad", 2 ** len(study.changes) - 1)):
+        try:
+            check(study.mix(config))
+        except ConfigError as error:
+            return f"the {side} config will not start. {error}"
+    return study.problem()
 
 
 def plan(study: Study) -> str:
@@ -235,12 +276,29 @@ def verdict_text(verdict: Verdict, study: Study) -> str:
         extra = f", and {CRASHES}" if verdict.reason == CRASHES else ""
         return f"It was: {verdict.explanation.describe(names)}{extra}"
     if verdict.outcome is Outcome.NO_REGRESSION:
-        return f"No regression: {NOTHING_MUCH}"
+        text = f"No regression: {NOTHING_MUCH}"
+        if verdict.explanation and verdict.explanation.kind is Kind.SPLIT:
+            text += ". " + NEED_EACH_OTHER.format(*(names[c] for c in verdict.explanation.changes))
+        return text
     return f"Can't tell: {verdict.reason}"
 
 
-def _save(path: Path, content: dict[str, Any]) -> None:
-    path.write_text(json.dumps(content, indent=1) + "\n")
+def check_same_run(before: dict[str, Any], now: dict[str, Any], out: Path) -> None:
+    """Refuse to carry on a run with other configs or tasks, or with less money than it had."""
+    old, new = must_match(before), must_match(now)
+    differs = [name for name in new if old.get(name) != new[name]]
+    if differs:
+        raise ConfigError(
+            f"{out} holds a run with a different value for {', '.join(differs)}. "
+            "Give this one a new --out"
+        )
+    for limit in LIMITS:
+        had = before["settings"][limit]
+        if now["settings"][limit] < had:
+            raise ConfigError(
+                f"{out} holds a run with {_flag(limit)} {had}. A limit can be raised to carry on, "
+                "not lowered"
+            )
 
 
 async def run(study: Study, out: Path) -> Verdict:
@@ -248,17 +306,11 @@ async def run(study: Study, out: Path) -> Verdict:
 
     described = study.describe()
     if (out / "run.json").exists():
-        before, now = must_match(json.loads((out / "run.json").read_text())), must_match(described)
-        differs = [name for name in now if before.get(name) != now[name]]
-        if differs:
-            raise ConfigError(
-                f"{out} holds a run with a different value for {', '.join(differs)}. "
-                "Give this one a new --out"
-            )
+        check_same_run(read_json(out / "run.json"), described, out)
     out.mkdir(parents=True, exist_ok=True)
     log = Log(out / "results.jsonl")
     versions = {p: version(p) for p in ("blamebox", "harbor")}
-    _save(out / "run.json", {**described, "versions": versions})
+    save_json(out / "run.json", {**described, "versions": versions})
 
     def show(launch: Launch, outcome: TrialOutcome) -> None:
         result = {True: "pass", False: "fail", None: "crash"}[outcome.passed]
@@ -278,7 +330,7 @@ async def run(study: Study, out: Path) -> Verdict:
     runner.charge_past()
     if log.launches:
         lost = log.lost()
-        cut_off = f" {len(lost)} were cut off, and count as spent." if lost else ""
+        cut_off = f" Cut off, and counted as spent: {len(lost)}." if lost else ""
         print(f"Carrying on after {budget.trials} trials and ${budget.spent:.2f}.{cut_off}")
         remove_leftovers(lost)
 
@@ -286,21 +338,27 @@ async def run(study: Study, out: Path) -> Verdict:
         print(f"{len(history):4} trials  ${budget.spent:6.2f}  {leader(belief, study)}", flush=True)
 
     settings = study.settings()
-    verdict, _ = await search(runner, settings, on_step)
+    verdict, history = await search(runner, settings, on_step)
     print("\n" + verdict_text(verdict, study))
     if verdict.reason.endswith("budget used up"):
         print(RAISE_IT)
     confirmation: Confirmation | None = None
+    narrow: list[str] = []
     crashes = verdict.reason == CRASHES
     if verdict.outcome is Outcome.NAMED and verdict.explanation and not crashes:
         budget.max_trials, budget.max_dollars = study.max_trials, study.max_dollars
         print(f"\nConfirming with {study.confirm_trials} fresh trials")
         confirmation = await confirm(runner, verdict.explanation, settings, study.confirm_repeats)
-        print(f"{confirmation.summary[:1].upper()}{confirmation.summary[1:]}.")
-        for c in (confirmation.adding, confirmation.removing):
+        print(" ".join(sentence(s) for s in (confirmation.result, confirmation.cut_short) if s))
+        for c in (confirmation.adding, confirmation.removing, confirmation.leftover):
             drop, low, high = (100 * x for x in c.drop)
             print(f"  {c.question}: {drop:.0f} points lower [{low:.0f}, {high:.0f}]")
-    _save(
+        if not confirmation.adding.holds and not confirmation.removing.holds:
+            hit = hardest_hit(history, verdict.explanation, len(study.tasks))
+            narrow = [study.tasks[t].name for t in hit]
+        if narrow:
+            print(ONLY_HERE.format(" and ".join(narrow)))
+    save_json(
         out / "verdict.json",
         {
             "outcome": verdict.outcome,
@@ -314,11 +372,14 @@ async def run(study: Study, out: Path) -> Verdict:
                 for side, c in (
                     ("adding", confirmation.adding),
                     ("removing", confirmation.removing),
+                    ("leftover", confirmation.leftover),
                 )
             }
             if confirmation
             else None,
-            "confirmation_summary": confirmation.summary if confirmation else None,
+            "confirmation_result": confirmation.result if confirmation else None,
+            "confirmation_cut_short": confirmation.cut_short if confirmation else None,
+            "narrow": narrow,
             "trials": budget.trials,
             "dollars": budget.spent,
         },
@@ -336,11 +397,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(write_report(args.run))
             return 0
         study = _study(args)
-        problem = study.problem()
+        problem = refusal(study)
         if args.command == "plan":
             print(plan(study) + "\nNothing has been run.")
             if problem:
-                print(f"\nA run with these limits would be refused. {problem}.")
+                print(f"\nA run would be refused: {problem.rstrip('.')}.")
             return 2 if problem else 0
         if problem:
             raise ConfigError(problem)

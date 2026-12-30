@@ -14,7 +14,20 @@ import numpy.typing as npt
 from blamebox.engine import Trial
 from blamebox.explanations import NO_REGRESSION, Explanation, either, one, together
 
-CAUSES = ("none", "one", "together", "either", "three", "three-either", "tangled")
+CAUSES = (
+    "none",
+    "one",
+    "together",
+    "either",
+    "three",
+    "three-either",
+    "tangled",
+    "apart",
+    "split",
+    "one beside split",
+)
+"""`apart` is an either-one pair whose members hurt different tasks. `split` is two changes that
+need each other: the bad config has both and works, a mix with one of them is broken."""
 
 
 @dataclass(frozen=True)
@@ -31,6 +44,8 @@ class Case:
     """How much the drop varies between tasks, as a share of the drop."""
     untouched: float = 0.0
     """Share of tasks the regression does not affect at all."""
+    only: int = 0
+    """If set, the regression hits just this many tasks."""
     lumpy: bool = False
     """Tasks are nearly always passed, nearly always failed or a coin flip, not bell-shaped."""
     second: float = 1.0
@@ -45,6 +60,10 @@ class Case:
     """The same, but all at once at a random moment."""
     crash: float = 0.0
     """Share of trials that die for reasons outside the agent."""
+    shocks: float = 0.0
+    """Share of batches, four trials in a row, that something outside the agent makes harder."""
+    shock: float = 0.0
+    """By how much, in log-odds. The trials fail and nothing says why, as with a rate limit."""
 
     def __post_init__(self) -> None:
         if self.cause not in CAUSES:
@@ -89,6 +108,8 @@ class SimulatedWorld(World):
     rng: np.random.Generator
     shift_sign: float
     jump_at: int
+    shocked: npt.NDArray[np.bool_]
+    """Which batches are hit."""
 
     def run_all(self, cells: Sequence[tuple[int, int]]) -> None:
         for config, task in cells:
@@ -99,12 +120,17 @@ class SimulatedWorld(World):
             raise OutOfBudget
         order = len(self.history)
         shift = self.case.drift * min(order / 200, 1) + self.case.jump * (order >= self.jump_at)
-        chance = 1 / (1 + np.exp(-(self.logit[config, task] + self.shift_sign * shift)))
+        logit = self.logit[config, task] + self.shift_sign * shift
+        logit -= self.case.shock * self.shocked[order // BATCH]
+        chance = 1 / (1 + np.exp(-logit))
         crashed, roll, noise = self.rng.random(), self.rng.random(), self.rng.normal(0, 0.2)
         passed = None if crashed < self.case.crash else bool(roll < chance)
         cost = float(self.price[config, task] * np.exp(noise))
         self.record(Trial(config, task, passed, cost))
         return passed
+
+
+BATCH = 4
 
 
 class OutOfBudget(Exception):
@@ -124,6 +150,8 @@ def build(case: Case, seed: int, max_trials: int) -> SimulatedWorld:
         base = rng.normal(case.base, 1.0, n_tasks)
     drop = np.clip(rng.normal(case.drop, case.uneven * case.drop, n_tasks), 0, None)
     drop *= rng.random(n_tasks) >= case.untouched
+    if case.only:
+        drop[rng.permutation(n_tasks)[case.only :]] = 0
 
     has_a, has_b, has_c = present[:, a], present[:, b], present[:, c]
     first, second = 1.0 * has_a, case.second * has_b
@@ -136,8 +164,13 @@ def build(case: Case, seed: int, max_trials: int) -> SimulatedWorld:
         "three": (1.0 * (has_a & has_b & has_c), None),
         "three-either": (1.0 * (has_a | has_b | has_c), None),
         "tangled": (1.0 * (has_a & (has_b | has_c)), None),
+        "apart": (first, either(a, b)),
+        "split": (1.0 * (has_a ^ has_b), NO_REGRESSION),
+        "one beside split": (1.0 * (has_c | (has_a ^ has_b)), one(c)),
     }[case.cause]
     logit = base[None, :] - strength[:, None] * drop[None, :]
+    if case.cause == "apart":
+        logit[:, ::2] = base[::2] - second[:, None] * drop[::2]
     logit += case.helper * present[:, [helper]]
 
     # One change moves the price of a trial, as swapping the model does.
@@ -154,4 +187,6 @@ def build(case: Case, seed: int, max_trials: int) -> SimulatedWorld:
         rng=np.random.default_rng((seed, 104729)),
         shift_sign=float(rng.choice([-1.0, 1.0])),
         jump_at=int(rng.integers(30, 150)),
+        shocked=np.random.default_rng((seed, 611953)).random(max_trials // BATCH + 100)
+        < case.shocks,
     )

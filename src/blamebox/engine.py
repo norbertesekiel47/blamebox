@@ -4,8 +4,8 @@ How it works, in order:
 
 1. `infer` scores every explanation against the history. A task has an unknown difficulty and an
    unknown drop when the agent is broken, so both are averaged over a grid instead of guessed.
-2. `decide` stops the search when one explanation is probable enough, when any drop is most likely
-   too small to matter, or when the budget is gone.
+2. `decide` stops the search when one explanation is probable enough, when the bad config is most
+   likely about as good as the good one, or when the budget is gone.
 3. `choose` picks the trials whose results are expected to separate the explanations most per
    dollar.
 
@@ -13,11 +13,13 @@ Nothing here reads a clock, a file or a global random state. The same history al
 same answer, which is also what lets a crashed run resume: replay the history and carry on.
 """
 
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 from functools import lru_cache
 from math import erf
+from typing import NamedTuple
 
 import numpy as np
 import numpy.typing as npt
@@ -46,6 +48,20 @@ class Trial:
     cost: float = 1.0
 
 
+class Scope(NamedTuple):
+    """One way a regression can be spread over the tasks."""
+
+    typical: float
+    """The drop on a task it hits, in log-odds. All tasks share it, give or take half."""
+    untouched: float
+    """Share of tasks it leaves alone."""
+    prior: float
+
+    @property
+    def narrow(self) -> bool:
+        return self.untouched > 0.5
+
+
 @dataclass(frozen=True)
 class Settings:
     changes: int
@@ -61,8 +77,12 @@ class Settings:
     """The same for "no regression". Lower, because clearing a bad config by mistake costs less than
     blaming the wrong change."""
     small_drop: float = 0.1
-    """What "no regression" means: the pass rate fell by less than this, if at all. Ruling out any
-    drop, however small, would take forever."""
+    """What "no regression" means: the average pass rate fell by less than this, if at all, and no
+    single task's by more than `big_drop`. Ruling out any drop, however small, takes forever."""
+    big_drop: float = 0.5
+    looks: int = 2
+    """To say "no regression", good and bad must both have run this often on every task. A few good
+    results elsewhere say little about a task that nobody looked at."""
     evidence_over_chance: float = 20.0
     """To accuse, the results must also be this many times likelier under some regression than
     under none. It keeps a run of bad luck from turning into an accusation."""
@@ -70,21 +90,27 @@ class Settings:
     prior_none: float = 0.2
     prior_one: float = 0.45
     prior_pair: float = 0.25
-    """What is left goes to causes of three changes, which are recognised but never named."""
+    prior_split: float = 0.03
+    """Two changes that need each other: nothing got worse, but separating them breaks the agent.
+    What is left goes to causes of three changes, which are recognised but never named."""
 
     difficulty: tuple[float, ...] = tuple(np.linspace(-3.5, 5.0, 18))
     difficulty_centre: float = 1.2
     difficulty_spread: float = 2.0
-    drops: tuple[float, ...] = (0.0, 0.7, 1.5, 2.5, 4.0)
+    drops: tuple[float, ...] = (0.0, 0.7, 1.5, 2.5, 4.0, 7.0)
     """Possible drops on one task, in log-odds. Zero is a task the regression does not touch."""
-    typical_drops: tuple[float, ...] = (1.0, 2.0, 3.0)
-    untouched: float = 0.15
-    """Prior share of tasks that a real regression leaves alone."""
+    scopes: tuple[Scope, ...] = (
+        Scope(typical=1.0, untouched=0.15, prior=0.27),
+        Scope(typical=2.0, untouched=0.15, prior=0.27),
+        Scope(typical=4.0, untouched=0.15, prior=0.26),
+        Scope(typical=5.0, untouched=0.85, prior=0.2),
+    )
+    """Small, medium or large on most tasks, or very large on a few."""
 
     def __post_init__(self) -> None:
         if self.tasks < 1 or self.max_trials < 1 or self.parallel < 1:
             raise ValueError("tasks, max_trials and parallel must be at least 1")
-        if self.prior_none + self.prior_one + self.prior_pair >= 1:
+        if self.prior_none + self.prior_split + self.prior_one + self.prior_pair >= 1:
             raise ValueError("priors must leave something for bigger causes")
 
 
@@ -109,11 +135,11 @@ class Belief:
     probability: Floats
     """Per explanation, in the order of `Space.explanations`."""
     row_probability: Floats
-    pass_rate: dict[float, Floats]
-    """Expected pass rate per row and task, for a config that is working, half or fully broken."""
+    pass_rate: Floats
+    """Expected pass rate per cell, row and task. See `Space` for what a cell is."""
     evidence_over_chance: float
     nothing_much: float
-    """Probability that the bad config's pass rate is lower by less than `Settings.small_drop`."""
+    """Probability that there is no regression, in the sense of `Settings.small_drop`."""
 
 
 @dataclass(frozen=True)
@@ -130,10 +156,11 @@ def _prior(settings: Settings) -> Floats:
     s = settings
     shares = {
         Kind.NONE: s.prior_none,
+        Kind.SPLIT: s.prior_split,
         Kind.ONE: s.prior_one,
         Kind.TOGETHER: s.prior_pair / 2,
         Kind.EITHER: s.prior_pair / 2,
-        Kind.BIGGER: 1 - s.prior_none - s.prior_one - s.prior_pair,
+        Kind.BIGGER: 1 - s.prior_none - s.prior_split - s.prior_one - s.prior_pair,
     }
     kinds = [e.kind for e in build_space(s.changes).explanations]
     prior = np.array([shares[k] / kinds.count(k) for k in kinds])
@@ -141,14 +168,15 @@ def _prior(settings: Settings) -> Floats:
 
 
 LEVELS = (WORKING, HALF, FULL)
+NOTHING_WORSE = (Kind.NONE, Kind.SPLIT)
 
 
 @dataclass(frozen=True)
 class _Grid:
     """Every combination of difficulty and drop, flattened into one axis of points.
 
-    `weights[point, typical]` is the prior weight of a point when the typical drop, which all
-    tasks share, has a given size.
+    `weights[point, scope]` is the prior weight of a point if the regression has that scope,
+    which all tasks share. The scopes come twice: as they are, then with no task left alone.
     """
 
     weights: Floats
@@ -163,9 +191,9 @@ def _grid(settings: Settings) -> _Grid:
     bell = np.exp(-0.5 * ((difficulty - s.difficulty_centre) / s.difficulty_spread) ** 2)
     bell /= bell.sum()
     weights = []
-    for typical in s.typical_drops:
+    for typical, untouched in [x[:2] for x in s.scopes] + [(x.typical, 0.0) for x in s.scopes]:
         touched = np.where(drops > 0, np.exp(-0.5 * ((drops - typical) / (0.5 * typical)) ** 2), 0)
-        drop_weights = (1 - s.untouched) * touched / touched.sum() + s.untouched * (drops == 0)
+        drop_weights = (1 - untouched) * touched / touched.sum() + untouched * (drops == 0)
         weights.append(np.outer(bell, drop_weights).ravel())
     logit = {x: (difficulty[:, None] - x * drops[None, :]).ravel() for x in LEVELS}
     return _Grid(np.array(weights).T, {x: 1 / (1 + np.exp(-logit[x])) for x in LEVELS})
@@ -175,16 +203,24 @@ TaskResults = tuple[tuple[int, int, int], ...]
 """What happened on one task: (config, fails, passes), sorted by config."""
 
 
-@lru_cache(maxsize=128)
-def _score_task(results: TaskResults, settings: Settings) -> tuple[Floats, Floats, Floats]:
-    """How well each row explains one task's results.
+class _TaskScore(NamedTuple):
+    """How well each row explains one task's results. Every array ends in (row, scope)."""
 
-    Returns three things per row and typical drop: the log-likelihood, the pass rate to expect
-    next at each level, and the fall from working to broken in points, as mean and mean square.
-    Difficulty and the drop on this task are averaged out. Cached, because a new batch only
-    changes the tasks it ran on.
-    """
-    strength, grid = build_space(settings.changes).strength, _grid(settings)
+    fit: Floats
+    """Log-likelihood."""
+    rates: Floats
+    """Pass rate to expect next, per cell."""
+    fall: Floats
+    """How far a broken config falls here, in points: the chance that it is no more than
+    `big_drop`, then, for falls that small, the mean and the mean square."""
+
+
+@lru_cache(maxsize=128)
+def _score_task(results: TaskResults, settings: Settings) -> _TaskScore:
+    """Difficulty and the drop on this task are averaged out. Cached, because a new batch only
+    changes the tasks it ran on."""
+    space, grid = build_space(settings.changes), _grid(settings)
+    strength = space.strength
     configs = [config for config, _, _ in results]
     counts = np.array([r[1:] for r in results], dtype=np.float64).reshape(-1, 2)
 
@@ -210,10 +246,44 @@ def _score_task(results: TaskResults, settings: Settings) -> tuple[Floats, Float
     def mean(values: Floats) -> Floats:
         return np.asarray(likelihood @ (grid.weights * values[:, None]) / average)
 
-    rates = np.array([mean(grid.chance[x]) for x in LEVELS])
-    fall = grid.chance[WORKING] - grid.chance[FULL]
-    falls = np.array([mean(fall), mean(fall**2)])
-    return (np.log(average) + best)[group], rates[:, group], falls[:, group]
+    by_level = np.array([mean(grid.chance[x]) for x in LEVELS])
+    size = grid.chance[WORKING] - grid.chance[FULL]
+    fine = (size <= settings.big_drop).astype(np.float64)
+    fall = np.array([mean(fine), mean(fine * size), mean(fine * size**2)])
+    fall[1:] /= np.maximum(fall[0], 1e-300)
+    rows = _TaskScore(
+        fit=(np.log(average) + best)[group],
+        rates=by_level[(2 * space.levels.T).astype(np.intp), group],
+        fall=fall[:, group],
+    )
+    return _add_apart_rows(rows, space.apart, settings.scopes)
+
+
+def _add_apart_rows(
+    rows: _TaskScore, apart: npt.NDArray[np.intp], scopes: tuple[Scope, ...]
+) -> _TaskScore:
+    """A pair that hurts different tasks: here it may be the first, the second or both.
+
+    One of them always does. If a task could also be left alone, nothing would ever rule out a
+    second culprit that has done no harm so far. So this cannot be a narrow regression either.
+    """
+    everywhere = _TaskScore(*(x[..., len(scopes) :] for x in rows))
+    rows = _TaskScore(*(x[..., : len(scopes)] for x in rows))
+    fit = everywhere.fit[apart]
+    best = fit.max(1, keepdims=True)
+    which = np.exp(fit - best)
+    average = which.mean(1)
+    which /= which.sum(1, keepdims=True)
+    fine = everywhere.fall[0][apart] * which
+    falls = (everywhere.fall[1:, apart] * fine).sum(2) / np.maximum(fine.sum(1), 1e-300)
+    rates = everywhere.rates[:, apart]
+    rates[1:3, :, 1] = rates[2:0:-1, :, 1]  # "only the first" is not the same cell to its second
+    total = np.where([scope.narrow for scope in scopes], -np.inf, np.log(average) + best[:, 0])
+    return _TaskScore(
+        fit=np.concatenate([rows.fit, total]),
+        rates=np.concatenate([rows.rates, (rates * which).sum(2)], axis=1),
+        fall=np.concatenate([rows.fall, np.concatenate([fine.sum(1)[None], falls])], axis=1),
+    )
 
 
 _erf = np.vectorize(erf, otypes=[np.float64])
@@ -230,35 +300,43 @@ def infer(history: Sequence[Trial], settings: Settings) -> Belief:
         _score_task(tuple(sorted((c, n[0], n[1]) for c, n in task.items())), s) for task in tally
     ]
 
-    # Tasks are independent once the typical drop is fixed, so their scores add up. Average over
-    # the typical drop last, then compare rows and add them up per explanation.
-    by_typical = np.sum([score for score, _, _ in scores], axis=0)
-    top = by_typical.max(1, keepdims=True)
-    typical = np.exp(by_typical - top)
-    evidence = np.log(typical.mean(1)) + top[:, 0]
-    typical /= typical.sum(1, keepdims=True)
+    # Tasks are independent once the scope is fixed, so their scores add up. Average over the
+    # scope last, then compare rows and add them up per explanation.
+    by_scope = np.sum([score.fit for score in scores], axis=0)
+    top = by_scope.max(1, keepdims=True)
+    scope = np.exp(by_scope - top) * [x.prior for x in s.scopes]
+    evidence = np.log(scope.sum(1)) + top[:, 0]
+    scope /= scope.sum(1, keepdims=True)
     posterior = evidence + np.log(_prior(s)[sp.owner] * sp.share)
     row_probability = np.exp(posterior - posterior.max())
     row_probability /= row_probability.sum()
     probability = np.bincount(sp.owner, row_probability, minlength=len(sp.explanations))
 
-    rates = np.stack([(rate * typical).sum(2) for _, rate, _ in scores], axis=2)
-    none = max(float(probability[0]), 1e-300)
-    odds = (1 - none) / none * s.prior_none / (1 - s.prior_none)
+    pass_rate = np.stack([(score.rates * scope).sum(2) for score in scores], axis=2)
+    not_worse = np.array([e.kind in NOTHING_WORSE for e in sp.explanations])
+    chance, prior = max(float(probability[not_worse].sum()), 1e-300), s.prior_none + s.prior_split
+    odds = (1 - chance) / chance * prior / (1 - prior)
 
     # The average fall over the tasks is a sum of independent parts, so close to a bell curve.
-    mean = np.mean([fall[0] for _, _, fall in scores], axis=0)
-    spread = np.sqrt(np.sum([fall[1] - fall[0] ** 2 for _, _, fall in scores], axis=0)) / s.tasks
-    below = 0.5 + 0.5 * _erf((s.small_drop - mean) / np.maximum(spread, 1e-9) / np.sqrt(2))
-    small = (below * typical).sum(1)
-    small[sp.owner == 0] = 1.0
+    fine, mean, square = np.array([score.fall for score in scores]).transpose(1, 0, 2, 3)
+    spread = np.sqrt((square - mean**2).sum(0)) / s.tasks
+    z = (s.small_drop - mean.mean(0)) / np.maximum(spread, 1e-9)
+    small = (fine.prod(0) * (0.5 + 0.5 * _erf(z / np.sqrt(2))) * scope).sum(1)
+    small[not_worse[sp.owner]] = 1.0
     return Belief(
         probability=probability,
         row_probability=row_probability,
-        pass_rate=dict(zip(LEVELS, rates, strict=True)),
+        pass_rate=pass_rate,
         evidence_over_chance=odds,
         nothing_much=float(row_probability @ small),
     )
+
+
+def _unseen(history: Sequence[Trial], settings: Settings, looks: int) -> list[tuple[int, int]]:
+    """Good and bad on every task that has had fewer than this many trials of it."""
+    seen = Counter((t.config, t.task) for t in history)
+    sides = (0, 2**settings.changes - 1)
+    return [(c, t) for t in range(settings.tasks) for c in sides if seen[c, t] < looks]
 
 
 def decide(history: Sequence[Trial], belief: Belief, settings: Settings) -> Verdict | None:
@@ -270,10 +348,11 @@ def decide(history: Sequence[Trial], belief: Belief, settings: Settings) -> Verd
     if sure and explanation == BIGGER:
         reason = "more than two changes are involved"
         return Verdict(Outcome.CANT_TELL, None, probability, reason)
-    if sure and explanation != NO_REGRESSION:
+    if sure and explanation.kind not in NOTHING_WORSE:
         return Verdict(Outcome.NAMED, explanation, probability, "sure")
-    if belief.nothing_much >= s.sure_nothing:
-        return Verdict(Outcome.NO_REGRESSION, NO_REGRESSION, belief.nothing_much, "sure")
+    if belief.nothing_much >= s.sure_nothing and not _unseen(history, s, s.looks):
+        found = explanation if explanation.kind is Kind.SPLIT else NO_REGRESSION
+        return Verdict(Outcome.NO_REGRESSION, found, belief.nothing_much, "sure")
     if len(history) >= s.max_trials:
         return Verdict(Outcome.CANT_TELL, None, probability, "trial budget used up")
     if sum(t.cost for t in history) >= s.max_dollars:
@@ -294,20 +373,16 @@ def information(belief: Belief, settings: Settings) -> Floats:
     that is a coin flip either way scores zero, because knowing the cause would not help.
     """
     sp = build_space(settings.changes)
-    named_rows = len(sp.levels)
-    weight = belief.row_probability[:, None]
     passes = np.zeros((sp.strength.shape[1], settings.tasks))
     if_known = np.zeros_like(passes)
+    joint_rate = belief.row_probability[:, None] * belief.pass_rate
 
     # A nameable explanation treats all configs with the same suspects present alike, so there
     # are only four predictions to make for each one.
-    share = belief.probability[:-1, None]
+    share, named = belief.probability[:-1, None], sp.owner < len(sp.explanations) - 1
     for cell in range(4):
-        rate = np.zeros((named_rows, settings.tasks))
-        for level in LEVELS:
-            rate += np.where(sp.levels[:, [cell]] == level, belief.pass_rate[level][:named_rows], 0)
         joint = np.zeros((len(share), settings.tasks))
-        np.add.at(joint, sp.owner[:named_rows], weight[:named_rows] * rate)
+        np.add.at(joint, sp.owner[named], joint_rate[cell, named])
         holds = (sp.cell == cell).T.astype(np.float64)
         passes += holds @ joint
         if_known += holds @ (share * _entropy(joint / np.maximum(share, 1e-300)))
@@ -315,11 +390,8 @@ def information(belief: Belief, settings: Settings) -> Floats:
     # Bigger causes count as one explanation: telling them apart gains nothing.
     total = float(belief.probability[-1])
     if total > 0:
-        rows = slice(named_rows, None)
-        working, broken = belief.pass_rate[WORKING][rows], belief.pass_rate[FULL][rows]
-        joint = (weight[rows] * working).sum(0) + sp.strength[rows].T @ (
-            weight[rows] * (broken - working)
-        )
+        working, broken = joint_rate[0, ~named], joint_rate[3, ~named]
+        joint = working.sum(0) + sp.strength[~named[: len(sp.strength)]].T @ (broken - working)
         passes += joint
         if_known += total * _entropy(joint / total)
     return _entropy(passes) - if_known
@@ -367,9 +439,9 @@ def choose(
     """The next batch: the best config for each task, on the tasks where it is worth most."""
     s = settings
     room = min(s.parallel, s.max_trials - len(history))
-    opening = [(c, t) for t in range(s.tasks) for c in (0, 2**s.changes - 1)]
-    if len(history) < len(opening):
-        return tuple(opening[len(history) : len(history) + room])
+    looks = max(s.looks, 1) if belief.nothing_much >= s.sure_nothing else 1
+    if unseen := _unseen(history, s, looks):
+        return tuple(unseen[:room])
     cost = expected_cost(history, s)
     value = information(belief, s) * chance_to_finish(history, s)[:, None] / cost
     value *= 1 + 1e-6 * np.random.default_rng((s.seed, len(history))).random(value.shape)

@@ -69,6 +69,23 @@ class Outcome:
     seconds: float = 0.0
 
 
+def save_json(path: Path, content: dict[str, Any]) -> None:
+    """Written next to the old file and swapped in, so a kill never leaves half a file."""
+    half = path.with_suffix(".tmp")
+    half.write_text(json.dumps(content, indent=1) + "\n")
+    half.replace(path)
+
+
+def read_json(path: Path) -> dict[str, Any]:
+    try:
+        content = json.loads(path.read_text())
+    except ValueError:
+        content = None
+    if not isinstance(content, dict):
+        raise ConfigError(f"{path} is damaged. Delete it and run the same command again")
+    return content
+
+
 def run_tag(folder: Path) -> str:
     """Goes into trial names, which must be unique among all containers on the machine."""
     return "bb" + hashlib.sha256(str(folder.resolve()).encode()).hexdigest()[:6]

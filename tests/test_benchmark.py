@@ -72,6 +72,27 @@ def test_worlds_are_broken_the_way_they_say(seed: int) -> None:
     assert sorted([_damage(pair, a), _damage(pair, b)]) == pytest.approx([1, 2])
     assert _damage(pair, a, b) == pytest.approx(2)
 
+    pair = build(Case("a", "apart", uneven=0), seed, 10)
+    assert pair.truth is not None
+    a, b = pair.truth.changes
+    assert _damage(pair, a) == _damage(pair, b) == pytest.approx(1)  # each on half of the tasks
+    assert _damage(pair, a, b) == pytest.approx(2)
+
+    rest = tuple(range(8))
+    needed = build(Case("s", "split", uneven=0), seed, 10)
+    assert needed.truth == NO_REGRESSION
+    assert _damage(needed, *rest) == 0
+    assert sorted(_damage(needed, c) for c in rest) == pytest.approx([0] * 6 + [2] * 2)
+
+    beside = build(Case("b", "one beside split", uneven=0), seed, 10)
+    assert beside.truth is not None
+    [c] = beside.truth.changes
+    assert _damage(beside, *rest) == pytest.approx(2)
+    assert _damage(beside, *(x for x in rest if x != c)) == 0
+
+    single = build(Case("1", "one", only=1), seed, 10)
+    assert np.count_nonzero(np.ptp(single.logit, axis=0)) == 1
+
     nothing = build(Case("n", "none"), seed, 10)
     assert nothing.truth == NO_REGRESSION
     assert np.ptp(nothing.logit, axis=0).max() == 0

@@ -1,5 +1,6 @@
 """The engine must never accuse on weak evidence, and must do its sums right."""
 
+from collections.abc import Callable
 from dataclasses import replace
 
 import numpy as np
@@ -25,6 +26,7 @@ from blamebox.explanations import (
     build_space,
     either,
     one,
+    split,
     together,
 )
 from tests import reference
@@ -50,10 +52,21 @@ def beliefs(history: list[Trial], settings: Settings) -> dict[Explanation, float
     return dict(zip(build_space(settings.changes).explanations, found.tolist(), strict=True))
 
 
+def holds(cause: Explanation, config: int) -> bool:
+    """Whether a config is broken by this cause, for causes of any size."""
+    present = [bool(config >> c & 1) for c in cause.changes]
+    if cause.kind == "split":
+        return sum(present) == 1
+    return any(present) if cause.kind == "either" else bool(present) and all(present)
+
+
 def search(
-    settings: Settings, broken: Explanation, pass_rates: tuple[float, float] = (1.0, 0.0)
+    settings: Settings,
+    broken: Explanation | Callable[[int, int], bool],
+    pass_rates: tuple[float, float] = (1.0, 0.0),
 ) -> tuple[Outcome, Explanation | None, list[Trial]]:
-    """Run the engine against an agent that is broken in exactly one way."""
+    """Run the engine against an agent that is broken by one cause, or on (config, task) cells."""
+    is_broken = (lambda c, _: holds(broken, c)) if isinstance(broken, Explanation) else broken
     rng = np.random.default_rng(5)
     history: list[Trial] = []
     while True:
@@ -62,9 +75,8 @@ def search(
             return step.verdict.outcome, step.verdict.explanation, history
         assert 0 < len(step.launch) <= settings.parallel
         for config, task in step.launch:
-            present = [bool(config >> c & 1) for c in broken.changes]
-            is_broken = any(present) if broken.kind == "either" else bool(present) and all(present)
-            history.append(Trial(config, task, bool(rng.random() < pass_rates[is_broken])))
+            rate = pass_rates[is_broken(config, task)]
+            history.append(Trial(config, task, bool(rng.random() < rate)))
 
 
 # --- The sums, against the slow version ------------------------------------------------------
@@ -94,6 +106,15 @@ def test_the_chance_of_nothing_much_matches_the_slow_version(seed: int) -> None:
     history = some_history(seed, n=6 * seed, changes=3, tasks=3)
     slow = reference.nothing_much(history, settings)
     assert infer(history, settings).nothing_much == pytest.approx(slow, abs=0.06)
+
+
+def test_one_broken_task_is_not_nothing_much() -> None:
+    """The average drop is small enough, and yet the config should not be cleared."""
+    settings = Settings(3, 3, 100, difficulty=(-1.0, 1.0, 3.0), small_drop=0.4)
+    history = [Trial(c, t, not (c and t == 2)) for c in (0, 7) for t in range(3)] * 8
+    found = infer(history, settings).nothing_much
+    assert found == pytest.approx(reference.nothing_much(history, settings), abs=0.06)
+    assert found < 0.3 < 0.9 < infer(history, replace(settings, big_drop=1.0)).nothing_much
 
 
 # --- Rules that hold for any history ---------------------------------------------------------
@@ -166,6 +187,38 @@ def test_finds_a_plain_cause_among_twelve_changes(cause: Explanation) -> None:
     assert len(history) < 120
 
 
+def test_finds_two_culprits_that_hurt_different_tasks() -> None:
+    def broken(config: int, task: int) -> bool:
+        return bool(config >> (3 if task % 2 else 6) & 1)
+
+    outcome, explanation, _ = search(Settings(changes=8, tasks=8, max_trials=400), broken)
+    assert (outcome, explanation) == (Outcome.NAMED, either(3, 6))
+
+
+def test_finds_a_culprit_that_breaks_a_single_task() -> None:
+    settings = Settings(changes=8, tasks=12, max_trials=400)
+    outcome, explanation, _ = search(settings, lambda config, task: task == 7 and config & 4 > 0)
+    assert (outcome, explanation) == (Outcome.NAMED, one(2))
+
+
+def test_more_of_the_same_results_never_make_it_less_sure() -> None:
+    settings = Settings(changes=4, tasks=4, max_trials=1000)
+    once = [Trial(c, t, not c & 4) for c in range(16) for t in range(4)]
+    sure = [beliefs(once * times, settings)[one(2)] for times in (1, 2, 4, 8)]
+    assert sure == sorted(sure)
+    assert sure[-1] > 0.99
+
+
+def test_changes_that_need_each_other_are_not_an_accusation() -> None:
+    """Good and bad both work, and every mix with just one of the two fails."""
+    settings = Settings(changes=4, tasks=4, max_trials=100)
+    mixes = [0, 15, 0b0010, 0b0100, 0b0110, 0b1001, 0b1011, 0b1101]
+    history = [Trial(c, t, not holds(split(1, 2), c)) for c in mixes for t in range(4)] * 2
+    verdict = next_step(history, settings).verdict
+    assert verdict is not None
+    assert (verdict.outcome, verdict.explanation) == (Outcome.NO_REGRESSION, split(1, 2))
+
+
 @pytest.mark.parametrize("kind", ["together", "either"])
 def test_declines_to_name_three_changes(kind: str) -> None:
     trio = Explanation(together(0, 1).kind if kind == "together" else either(0, 1).kind, (1, 4, 6))
@@ -190,7 +243,7 @@ def _belief(settings: Settings, leader: Explanation, probability: float, odds: f
     explanations = build_space(settings.changes).explanations
     p = np.full(len(explanations), (1 - probability) / (len(explanations) - 1))
     p[explanations.index(leader)] = probability
-    return Belief(p, np.empty(0), {}, odds, nothing_much=float(p[0]))
+    return Belief(p, np.empty(0), np.empty(0), odds, nothing_much=float(p[0]))
 
 
 def test_names_nothing_until_it_is_sure() -> None:
@@ -201,10 +254,24 @@ def test_names_nothing_until_it_is_sure() -> None:
     assert (verdict.outcome, verdict.explanation) == (Outcome.NAMED, one(1))
 
 
+def looked(settings: Settings, times: int = 2) -> list[Trial]:
+    """Good and bad on every task, this often."""
+    bad = 2**settings.changes - 1
+    return [Trial(c, t, True) for t in range(settings.tasks) for c in (0, bad)] * times
+
+
+def test_clears_nothing_before_it_has_looked_at_every_task_twice() -> None:
+    s = Settings(changes=4, tasks=2, max_trials=100)
+    clear = _belief(s, NO_REGRESSION, 0.99, 1)
+    assert decide(looked(s)[:-1], clear, s) is None
+    assert decide(looked(s), clear, s) is not None
+    assert choose(looked(s)[:-1], clear, s) == ((15, 1),)
+
+
 def test_clearing_a_config_takes_less_than_accusing_one() -> None:
     s = Settings(changes=4, tasks=2, max_trials=100)
-    assert decide([], _belief(s, NO_REGRESSION, 0.89, 1), s) is None
-    verdict = decide([], _belief(s, NO_REGRESSION, 0.91, 1), s)
+    assert decide(looked(s), _belief(s, NO_REGRESSION, 0.89, 1), s) is None
+    verdict = decide(looked(s), _belief(s, NO_REGRESSION, 0.91, 1), s)
     assert verdict is not None
     assert verdict.outcome is Outcome.NO_REGRESSION
 
@@ -212,15 +279,15 @@ def test_clearing_a_config_takes_less_than_accusing_one() -> None:
 def test_a_drop_too_small_to_matter_is_no_regression() -> None:
     s = Settings(changes=4, tasks=2, max_trials=100)
     vague = _belief(s, one(1), 0.6, 1e6)
-    assert decide([], vague, s) is None
-    verdict = decide([], replace(vague, nothing_much=0.92), s)
+    assert decide(looked(s), vague, s) is None
+    verdict = decide(looked(s), replace(vague, nothing_much=0.92), s)
     assert verdict is not None
     assert (verdict.outcome, verdict.probability) == (Outcome.NO_REGRESSION, 0.92)
 
 
 def test_a_sure_culprit_is_named_even_if_its_drop_is_small() -> None:
     s = Settings(changes=4, tasks=2, max_trials=100)
-    verdict = decide([], replace(_belief(s, one(1), 0.98, 1e6), nothing_much=0.95), s)
+    verdict = decide(looked(s), replace(_belief(s, one(1), 0.98, 1e6), nothing_much=0.95), s)
     assert verdict is not None
     assert verdict.explanation == one(1)
 
@@ -255,7 +322,7 @@ def test_never_launches_past_the_trial_cap(cap: int) -> None:
     settings = Settings(changes=8, tasks=6, max_trials=cap)
     outcome, _, history = search(settings, NO_REGRESSION, pass_rates=(0.5, 0.5))
     assert len(history) <= cap
-    assert outcome is Outcome.CANT_TELL
+    assert outcome is not Outcome.NAMED
 
 
 def test_stops_when_the_dollars_are_gone() -> None:
@@ -297,7 +364,7 @@ def test_avoids_a_change_that_keeps_crashing() -> None:
 
 def test_a_task_the_regression_cannot_touch_teaches_nothing() -> None:
     """Knowing the cause would not help predict a task that passes equally often either way."""
-    settings = Settings(changes=3, tasks=1, max_trials=100, drops=(0.0, 1.0), untouched=1.0)
+    settings = Settings(changes=3, tasks=1, max_trials=100, drops=(0.0, 1e-9))
     assert information(infer([], settings), settings) == pytest.approx(0, abs=1e-12)
 
 

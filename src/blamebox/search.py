@@ -17,17 +17,29 @@ from blamebox.engine import (
 )
 from blamebox.explanations import NO_REGRESSION, Explanation, build_space
 from blamebox.runner import Runner
-from blamebox.stats import difference
+from blamebox.stats import difference, fisher_worse
 
 CRASHES = "with it the agent crashes instead of finishing"
 
 NOTHING_MUCH = (
-    f"if the bad config is worse at all, then by less than {100 * Settings.small_drop:.0f} points"
+    f"if the bad config is worse at all, then by less than {100 * Settings.small_drop:.0f} points "
+    f"on average over the tasks, and by no more than {100 * Settings.big_drop:.0f} on any of them"
 )
+NEED_EACH_OTHER = "{} and {} need each other: each breaks the agent without the other. Move both"
 RAISE_IT = (
     "To carry on, run the same command with a higher --max-trials or --max-dollars. "
     "Trials that already ran are not paid for again."
 )
+
+ONLY_HERE = (
+    "In the search the damage was only in {}. The check spreads its trials over all tasks, so it "
+    "can miss that. To be sure, run again with a task folder that holds nothing else."
+)
+
+
+def sentence(text: str) -> str:
+    return f"{text[:1].upper()}{text[1:]}."
+
 
 GIVE_UP_AFTER = 8
 """Stop if this many trials crashed and none finished: the setup is broken, not the agent."""
@@ -92,17 +104,16 @@ async def search(
 
 @dataclass(frozen=True)
 class Comparison:
-    """Pass rates of two configs that differ only by the named culprit."""
+    """Pass rates of two configs, the better one first if the verdict is right."""
 
     question: str
     healthy: tuple[int, int]
-    """Passes and finished trials without the culprit."""
+    """Passes and finished trials."""
     harmed: tuple[int, int]
-    """The same with it."""
 
     @property
     def drop(self) -> tuple[float, float, float]:
-        """How much the culprit lowers the pass rate, with a 95% interval."""
+        """How much lower the second pass rate is, with a 95% interval."""
         return difference(*self.harmed, *self.healthy)
 
     @property
@@ -113,21 +124,27 @@ class Comparison:
 @dataclass(frozen=True)
 class Confirmation:
     adding: Comparison
+    """good, against good plus the culprit"""
     removing: Comparison
+    """bad minus the culprit, against bad"""
+    leftover: Comparison
+    """good, against bad minus the culprit. Alike, unless something else is broken too."""
     cut_short: str = ""
 
     @property
-    def summary(self) -> str:
-        return self._result + self.cut_short
-
-    @property
-    def _result(self) -> str:
+    def result(self) -> str:
+        if self.adding.holds and self.leftover.holds:
+            return (
+                "partly confirmed: it does harm, but without it the bad config is still clearly "
+                "worse than the good one. Something else is broken too. Repair this one in the bad "
+                "config and run again to find it"
+            )
         if self.adding.holds and self.removing.holds:
             return "confirmed"
         if self.adding.holds:
             return (
                 "partly confirmed: it breaks the good config, but removing it did not clearly "
-                "repair the bad one. Something else may be wrong too, or it takes more trials"
+                "repair the bad one. That may take more trials"
             )
         if self.removing.holds:
             return (
@@ -158,6 +175,7 @@ def compare_arms(trials: list[Trial], explanation: Explanation, changes: int) ->
     return Confirmation(
         adding=Comparison("good, against good plus the culprit", tally(good), tally(harmed)),
         removing=Comparison("bad minus the culprit, against bad", tally(repaired), tally(bad)),
+        leftover=Comparison("good, against bad minus the culprit", tally(good), tally(repaired)),
     )
 
 
@@ -180,7 +198,27 @@ async def confirm(
     found = compare_arms(trials, explanation, settings.changes)
     if len(trials) == len(cells):
         return found
-    short = f"The {runner.stopped} after {len(trials)} of {len(cells)} trials".replace(
+    short = f"the {runner.stopped} after {len(trials)} of {len(cells)} trials".replace(
         "budget", "budget was"
     )
-    return replace(found, cut_short=f". {short}")
+    return replace(found, cut_short=short)
+
+
+def hardest_hit(history: list[Trial], culprit: Explanation, tasks: int) -> list[int]:
+    """The tasks where the search saw the damage, if that is only a few of them.
+
+    The check spreads its trials over all tasks, so it can miss a culprit that breaks one task and
+    leaves the rest alone. Then these are the tasks to look at.
+    """
+
+    def count(task: int, broken: bool) -> tuple[int, int]:
+        here = (t for t in history if t.task == task and culprit.breaks(t.config) is broken)
+        results = [t.passed for t in here if t.passed is not None]
+        return sum(results), len(results)
+
+    hit = [
+        task
+        for task in range(tasks)
+        if fisher_worse(*count(task, True), *count(task, False)) < 0.01
+    ]
+    return hit if len(hit) <= tasks / 4 else []

@@ -20,19 +20,26 @@ Blamebox keeps a list of explanations and a probability for each:
 | Explanation | A mix is broken when it has | Starting share |
 |---|---|---|
 | no regression | nothing | 20% |
+| no regression, but two changes need each other | one of the two without the other | 3%, split over the pairs |
 | one change | that change | 45%, split over the changes |
 | two changes, only together | both | 12.5%, split over the pairs |
 | two changes, either is enough | at least one | 12.5%, split over the pairs |
-| something bigger | some tangle of three changes | 10% |
+| something bigger | some tangle of three changes | 7% |
 
 The starting shares are a judgement, not a measurement: one culprit is the most common story, and
 pairs are common enough to look for.
 
-Two details matter more than they look:
+Three details matter more than they look. Each was added after watching the search fail without it:
 
-- **Either-one pairs come in four shapes.** One member can do half the damage of the other, or each
+- **Either-one pairs come in five shapes.** One member can do half the damage of the other, or each
   can do half and the two add up. With only the equal shape, unequal pairs were blamed on the
-  stronger member alone in about 40% of simulated worlds.
+  stronger member alone in about 40% of simulated worlds. In the fifth shape the two hurt different
+  tasks: on each task the harm comes from the first, the second or both. Without it, such a pair was
+  never found, and one of the two was named with 97% confidence.
+- **Two changes can need each other.** Say the bad config adds a skill and the server that the skill
+  calls. Both configs work, and every mix with just one of the two is broken. Without this
+  explanation, the search blamed one or both. Now it can say that nothing got worse and that the two
+  should move together. If you know about such a pair, `--tie` makes it one change from the start.
 - **"Something bigger" is there so that it can win.** Blamebox never names three changes. But if
   that explanation were missing, a three-change cause would be pinned on whichever pair fits least
   badly. With it on the list, the probability goes there and Blamebox declines.
@@ -53,8 +60,10 @@ Three assumptions are built into the grid:
   ends up counting for little by itself.
 - **The damage is similar across tasks, not equal.** All tasks share a typical drop. A clear drop on
   one task makes a drop on the next one more believable.
-- **Some tasks are untouched.** Each task has a 15% chance that the regression does not reach it. A
-  broken mix that passes there is no longer a contradiction.
+- **Some tasks are untouched.** Usually each task has a 15% chance that the regression does not reach
+  it. A broken mix that passes there is no longer a contradiction. There is also a narrow kind of
+  regression, with a starting share of 20%, that leaves each task alone with a chance of 85% and does
+  a lot of damage to the rest. That is the change that breaks one task and nothing else.
 
 The unit is log-odds, which is why a drop of 2 can mean 88% to 50% on an easy task and 50% to 12% on
 a hard one. Pass rates near 0 or 1 cannot move by a fixed number of points, and log-odds respect that.
@@ -89,10 +98,11 @@ The second rule is separate because the first can be met by elimination. If noth
 luck may still leave one explanation ahead.
 
 "No regression" has its own rule. No number of trials can show that two configs are exactly alike,
-because a tiny drop would look the same. So Blamebox asks a question it can answer: how likely is it
-that the bad config passes at least 10 points less often? When that falls below 10%, it says that
-nothing got worse. The bar is lower than for blame, because clearing a config by mistake costs less
-than blaming the wrong change.
+because a tiny drop would look the same. So Blamebox asks a question it can answer: how likely is a
+drop that matters? That is one of at least 10 points on average over the tasks, or of more than 50
+points on any one of them. When it is less than 10% likely, and good and bad have both run at least
+twice on every task, Blamebox says that nothing got worse. The bar is lower than for blame, because
+clearing a config by mistake costs less than blaming the wrong change.
 
 While "no regression" is the most likely explanation, it runs only good and bad. Asking *what* is
 wrong is a waste as long as probably nothing is.
@@ -122,12 +132,17 @@ So the size of the drop comes only from new trials, never used in the search:
 
 - the good config, against good plus the culprit. *Does it do the damage?*
 - the bad config, against bad minus the culprit. *Does removing it repair things?*
+- the good config, against bad minus the culprit. *Is anything else wrong?*
 
 Each comparison gets a 95% interval (Newcombe's, which stays sensible with 12 trials and with pass
-rates of 0% or 100%). Confirmed means that both intervals are above zero. Only one means partly
-confirmed, and the report says which half is missing. The two halves answer different questions. Say
-adding it breaks the good config, but removing it does not repair the bad one. Then something else is
-probably wrong too.
+rates of 0% or 100%). Confirmed means that the first two are clearly above zero and the third is not.
+If the third is, the culprit does harm but it is not alone, and the report says so. If only one of the
+first two is, the culprit is partly confirmed, and the report says which half is missing.
+
+The check spreads its trials over all tasks. A culprit that breaks one task out of twelve moves the
+average by 8 points at most, which 24 trials per config cannot show. Then the check says "not
+confirmed", and points to the tasks where the search saw the damage. Running again with only those
+tasks settles it.
 
 ## Money and crashes
 
@@ -147,8 +162,13 @@ carries on where it stopped. A trial that started but never finished counts as p
 trials can be too few for anyone, and Blamebox then says "can't tell". Below 10 points, it is built to
 say that nothing got worse.
 
-**Unequal either-one pairs are the hardest supported case.** When one member hides most of what the
-other does, the stronger one alone explains nearly everything. The benchmark has the numbers per case.
+**Pairs where either one is enough are the hardest supported case.** When one member hides most of what
+the other does, the stronger one alone explains nearly everything. When the two hurt different tasks,
+the second can go unnoticed until enough trials land on its tasks. The benchmark has the numbers per
+case.
+
+**A regression in one or two tasks is easy to miss.** The search looks at every task at least twice
+before it clears a config. A task that often fails anyway can still hide the damage.
 
 **It holds back.** On small budgets the explanation in front is often right long before it reaches 97%.
 Blamebox then says "can't tell" and shows the lead, marked as one. The benchmark has a row for a
@@ -163,8 +183,9 @@ debugging is cheaper, since it stops right after comparing good with bad.
 
 **It assumes that trials do not affect each other and that the agent stays the same.** If the model
 behind the name changes during the run, or the provider is slower at night, that can look like an
-effect. The trials of a batch are spread over tasks, which helps. The benchmark includes slow drift and
-sudden jumps to show how much this costs.
+effect. The trials of a batch are spread over tasks, which helps. The worst case is failures that come
+in batches, such as four trials at once hitting a rate limit that Harbor grades as failures. The
+benchmark includes slow drift, sudden jumps and bad batches to show how much each costs.
 
 **It assumes that a change does the same kind of harm everywhere.** A change that helps on half of the
 tasks and hurts on the other half breaks that. It can be blamed for the tasks it hurts, or cleared
@@ -179,4 +200,4 @@ world looks like the assumptions. That is why the benchmark includes worlds that
 the culprit is checked with new trials.
 
 **Twelve changes is the limit.** The list of mixes doubles with every change. With more, split the
-difference by hand, or treat a group of changes as one.
+difference by hand.

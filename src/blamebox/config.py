@@ -21,7 +21,7 @@ arguments are only ever described by name.
 import hashlib
 import json
 import re
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import pairwise
 from pathlib import Path
@@ -36,6 +36,7 @@ Part = tuple[str, str]
 """(kind, name), for example ("prompt section", "Testing"). Kinds with one member have no name."""
 
 FIELDS = ("agent", "import_path", "version", "model", "prompt", "skills", "mcp_servers")
+SERVER_FIELDS = frozenset(("name", "transport", "url", "command", "args", "headers"))
 INTRO = "introduction"
 INSTRUCTION = "{{ instruction }}"
 _SECRET_WORDS = frozenset(
@@ -49,12 +50,15 @@ _SECRET_WORDS = frozenset(
         "credential",
         "credentials",
         "cookie",
+        "authorization",
     )
 )
 _SECRET_VALUE = re.compile(
     r"\b(?:sk|pk|rk)[-_][\w-]{8,}|\bgh[a-z]_\w{10,}|\bgithub_pat_\w+|\bxox[a-z]-\S+"
-    r"|\bAKIA[0-9A-Z]{12,}|\beyJ[\w-]{10,}\.|\bBearer\s+[^\s$]+"
+    r"|\bAKIA[0-9A-Z]{12,}|\beyJ[\w-]{10,}\.|\bBearer\s+\S+|://[^/\s:@]*:[^/\s@]+@"
 )
+_SCHEMES = ("", "bearer", "basic", "token")
+"""What may stand next to a reference in a value with a secret name: "Bearer ${MY_TOKEN}"."""
 _REFERENCE = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_]*\}")
 
 
@@ -140,20 +144,21 @@ class Skill:
 def _refuse_secrets(where: str, values: Iterable[tuple[str, Any]]) -> None:
     """Refuse a value that has the name or the look of a secret. Harbor saves configs to disk."""
     for name, value in values:
-        if not isinstance(value, str) or not value or _REFERENCE.search(value):
+        if not isinstance(value, str) or not value:
             continue
+        written = _REFERENCE.sub("", value).strip()
         words = {w.lower() for w in re.findall(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])", str(name))}
-        if words & _SECRET_WORDS or _SECRET_VALUE.search(value):
+        named = words & _SECRET_WORDS and written.lower() not in _SCHEMES
+        if named or _SECRET_VALUE.search(written):
             raise ConfigError(
                 f"{where}.{name} looks like a secret written into the file. "
-                "Put it in your environment and refer to it, like ${MY_TOKEN}"
+                "Put the whole value in your environment and refer to it, like ${MY_TOKEN}"
             )
 
 
 def _server_values(server: Mapping[str, Any]) -> Iterator[tuple[str, Any]]:
     """Everything in an MCP server that could hold a secret, under the name it goes by."""
-    for field in ("headers", "env"):
-        yield from (server.get(field) or {}).items()
+    yield from (server.get("headers") or {}).items()
     url = str(server.get("url") or "")
     yield "url", url
     yield from parse_qsl(urlsplit(url).query)
@@ -190,6 +195,12 @@ def _read(path: Path) -> dict[str, Any]:
     return raw
 
 
+def _add_once(path: Path, parts: dict[Part, Any], part: Part, value: Any) -> None:
+    if part in parts:
+        raise ConfigError(f"{path}: there are two {part[0]}s called {part[1]}. Rename one")
+    parts[part] = value
+
+
 def load(path: Path) -> Config:
     raw = _read(path)
     settings, env = dict(raw.get("settings") or {}), dict(raw.get("env") or {})
@@ -200,10 +211,12 @@ def load(path: Path) -> Config:
         ("agent", ""): {k: raw[k] for k in ("agent", "import_path") if raw.get(k)}
     }
     for field in ("model", "version"):
-        if isinstance(raw.get(field), float):  # YAML reads 2.10 and 2.1 as the same number
-            raise ConfigError(f'{path}: put the {field} in quotes, like "{raw[field]}"')
-        if raw.get(field) is not None:
-            parts[field, ""] = str(raw[field])
+        value = raw.get(field)
+        if value is None:
+            continue
+        if not isinstance(value, str):  # YAML reads 2.10 as 2.1, and 010 as 8
+            raise ConfigError(f'{path}: put the {field} in quotes, like {field}: "2.10"')
+        parts[field, ""] = value
     sections: dict[str, str] = {}
     if raw.get("prompt"):
         sections = split_sections((path.parent / raw["prompt"]).read_text())
@@ -215,15 +228,21 @@ def load(path: Path) -> Config:
         folder = (path.parent / entry).resolve()
         if not (folder / "SKILL.md").is_file():
             raise ConfigError(f"{path}: {entry} has no SKILL.md")
-        parts["skill", folder.name] = Skill(folder, folder_hash(folder))
+        _add_once(path, parts, ("skill", folder.name), Skill(folder, folder_hash(folder)))
     for server in raw.get("mcp_servers") or []:
         if not isinstance(server, dict) or not server.get("name"):
             raise ConfigError(f"{path}: every MCP server needs a name")
-        for field, kind in (("headers", dict), ("env", dict), ("args", list)):
+        ignored = sorted(str(field) for field in set(server) - SERVER_FIELDS)
+        if ignored:  # Harbor would drop it without a word, and a change to it would do nothing
+            raise ConfigError(
+                f"{path}: Harbor has no field {', '.join(ignored)} for an MCP server. It takes "
+                f"{', '.join(sorted(SERVER_FIELDS))}"
+            )
+        for field, kind in (("headers", dict), ("args", list)):
             if not isinstance(server.get(field) or kind(), kind):
                 raise ConfigError(f"{path}: {field} of {server['name']} has the wrong form")
         _refuse_secrets(f"mcp_servers.{server['name']}", _server_values(server))
-        parts["MCP server", str(server["name"])] = server
+        _add_once(path, parts, ("MCP server", str(server["name"])), server)
     for name, value in settings.items():
         parts["setting", str(name)] = value
     for name, value in env.items():
@@ -271,6 +290,31 @@ def _describe(part: Part, good: Any, bad: Any) -> str:
     if kind == "prompt section":
         return f"reworded, {len(good.split())} → {len(bad.split())} words"
     return "changed"
+
+
+TIED = " tied to "
+
+
+def tie(changes: tuple[Change, ...], groups: Iterable[Sequence[int]]) -> tuple[Change, ...]:
+    """Make each group of changes one change. For parts that only work together, such as a skill
+    and the server it calls. Groups hold the numbers that `plan` shows, from 1."""
+    first: dict[int, list[Change]] = {n: [change] for n, change in enumerate(changes, 1)}
+    for group in groups:
+        if len(set(group)) < 2 or not set(group) <= set(first):
+            raise ConfigError(
+                f"cannot tie {', '.join(map(str, group))}. Give two or more numbers from the list "
+                "that plan shows, and each number once"
+            )
+        lead, *rest = sorted(set(group))
+        first[lead] += [change for n in rest for change in first.pop(n)]
+    return tuple(
+        Change(
+            TIED.join(c.label for c in tied),
+            "; ".join(c.detail for c in tied),
+            tuple(part for c in tied for part in c.parts),
+        )
+        for tied in first.values()
+    )
 
 
 def compare(good: Config, bad: Config) -> tuple[Change, ...]:

@@ -152,6 +152,27 @@ cause = "one"
 base = 2.7
 supported = true
 
+[[case]]
+name = "one, breaks a single task"
+cause = "one"
+base = 2.0
+drop = 8.0
+only = 1
+supported = true
+[[case]]
+name = "one, breaks two tasks"
+cause = "one"
+base = 2.0
+drop = 8.0
+only = 2
+supported = true
+[[case]]
+name = "one, some bad batches"
+cause = "one"
+shocks = 0.15
+shock = 2.5
+supported = true
+
 # --- Two changes, broken only together
 [[case]]
 name = "together, clear drop"
@@ -218,6 +239,11 @@ cause = "either"
 base = -0.3
 supported = true
 
+[[case]]
+name = "either, on different tasks"
+cause = "apart"
+supported = true
+
 # --- Nothing regressed
 [[case]]
 name = "none"
@@ -260,6 +286,17 @@ cause = "none"
 base = -0.3
 supported = true
 
+[[case]]
+name = "none, but two need each other"
+cause = "split"
+supported = true
+[[case]]
+name = "none, many bad batches"
+cause = "none"
+shocks = 0.25
+shock = 4.0
+supported = true
+
 # --- Too big to name: the right answer is to decline
 [[case]]
 name = "three, only all together"
@@ -272,4 +309,9 @@ supported = false
 [[case]]
 name = "three, tangled"
 cause = "tangled"
+supported = false
+# Naming the culprit is right here, but it takes a cause of three changes to describe what happens.
+[[case]]
+name = "one, beside two that need each other"
+cause = "one beside split"
 supported = false
