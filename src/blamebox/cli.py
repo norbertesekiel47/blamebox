@@ -277,8 +277,10 @@ async def run(study: Study, out: Path) -> Verdict:
     )
     runner.charge_past()
     if log.launches:
-        print(f"Carrying on after {budget.trials} trials and ${budget.spent:.2f}.")
-        remove_leftovers(log.lost())
+        lost = log.lost()
+        cut_off = f" {len(lost)} were cut off, and count as spent." if lost else ""
+        print(f"Carrying on after {budget.trials} trials and ${budget.spent:.2f}.{cut_off}")
+        remove_leftovers(lost)
 
     def on_step(history: list[Trial], belief: Belief) -> None:
         print(f"{len(history):4} trials  ${budget.spent:6.2f}  {leader(belief, study)}", flush=True)

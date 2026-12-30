@@ -155,6 +155,22 @@ def test_an_edited_task_is_not_mixed_into_an_old_run(
     assert len(fake.launched) == launched
 
 
+def test_carrying_on_says_what_a_crash_cost(
+    fake: Fake, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "run"
+    assert main(command(out)) == 0
+    log = out / "results.jsonl"
+    lines = log.read_text().splitlines(keepends=True)
+    ends = [i for i, line in enumerate(lines) if "passed" in json.loads(line)]
+    log.write_text("".join(line for i, line in enumerate(lines) if i not in ends[-3:]))
+    capsys.readouterr()
+    assert main(command(out)) == 0
+    assert "3 were cut off, and count as spent." in capsys.readouterr().out
+    assert main(command(out)) == 0
+    assert "cut off" not in capsys.readouterr().out
+
+
 def test_a_budget_that_was_too_small_can_be_raised(
     fake: Fake, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

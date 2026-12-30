@@ -72,7 +72,7 @@ def test_a_killed_run_cleans_up_and_carries_on(tmp_path: Path) -> None:
     finally:
         docker("rm", "-f", bystander.strip())
     assert done.returncode == 0, done.stderr
-    assert f"{len(lost)} trials were cut off" in done.stdout
+    assert f"{len(lost)} were cut off" in done.stdout
 
     after = read_log(log)
     assert after[: len(before)][0] == before[0]
