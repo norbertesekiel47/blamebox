@@ -54,19 +54,19 @@ The tasks are a folder of Harbor tasks that the good config can mostly pass. Fou
 
 30 kinds of case with 200 worlds each. In 22, one or two changes are to blame. In 8, nothing regressed. Many break the assumptions of Blamebox's own maths: uneven damage, drift, random crashes, one change hiding another, tasks that are harder or easier than it expects.
 
-The three groups of columns are budgets: at most 120, 240 and 480 trials with 8 changes. "Wrong" means a wrong culprit, an accusation when nothing regressed, or "no regression" when something had. The rest is "can't tell".
+Each cell is right / wrong, then the average number of trials used. The columns are budgets for 8 changes. Cases with 12 changes get 40% more, so some averages are above the limit. "Wrong" means a wrong culprit, an accusation when nothing regressed, or "no regression" when something had. The rest is "can't tell".
 
 <!-- simulated -->
-| Method | Right | Wrong | Trials | Right | Wrong | Trials | Right | Wrong | Trials |
-| --- | --: | --: | --: | --: | --: | --: | --: | --: | --: |
-| **Blamebox** | 55% | 1.0% | 98 | 84% | 1.3% | 131 | 95% | 1.3% | 148 |
-| Leave one out, Fisher test | 35% | 20.6% | 126 | 48% | 14.1% | 253 | 62% | 10.8% | 506 |
-| Add one in, Fisher test | 36% | 20.0% | 126 | 51% | 11.7% | 253 | 66% | 7.0% | 506 |
-| Delta debugging | 24% | 2.8% | 125 | 53% | 28.4% | 181 | 63% | 25.8% | 366 |
-| Delta debugging, then look for a second cause | 24% | 1.9% | 125 | 56% | 13.6% | 198 | 77% | 10.8% | 316 |
-| Leave one out, our scoring | 48% | 15.6% | 126 | 64% | 9.0% | 253 | 77% | 5.3% | 506 |
-| Add one in, our scoring | 41% | 12.8% | 126 | 68% | 11.8% | 253 | 78% | 4.0% | 506 |
-| Random mixes, our scoring | 47% | 11.1% | 126 | 69% | 12.7% | 253 | 76% | 8.2% | 506 |
+| Method | At most 120 trials | At most 240 | At most 480 |
+| --- | --: | --: | --: |
+| **Blamebox** | 55% / 1.0%, 98 | 84% / 1.3%, 131 | 95% / 1.3%, 148 |
+| Leave one out, Fisher test | 35% / 20.6%, 126 | 48% / 14.1%, 253 | 62% / 10.8%, 506 |
+| Add one in, Fisher test | 36% / 20.0%, 126 | 51% / 11.7%, 253 | 66% / 7.0%, 506 |
+| Delta debugging | 24% / 2.8%, 125 | 53% / 28.4%, 181 | 63% / 25.8%, 366 |
+| Delta debugging, then look for a second cause | 24% / 1.9%, 125 | 56% / 13.6%, 198 | 77% / 10.8%, 316 |
+| Leave one out, our scoring | 48% / 15.6%, 126 | 64% / 9.0%, 253 | 77% / 5.3%, 506 |
+| Add one in, our scoring | 41% / 12.8%, 126 | 68% / 11.8%, 253 | 78% / 4.0%, 506 |
+| Random mixes, our scoring | 47% / 11.1%, 126 | 69% / 12.7%, 253 | 76% / 8.2%, 506 |
 <!-- /simulated -->
 
 The simpler methods run with the settings that did best for them on other seeds. "Our scoring" means a fixed set of trials, weighed with Blamebox's maths. It shows how much comes from the scoring and how much from choosing the trials.
@@ -76,18 +76,18 @@ Split by what happened, against whichever simpler method did best there. Each ce
 <!-- by-cause -->
 | What happened | Budget | Blamebox | Best simpler method | Ahead |
 | --- | --- | --: | --: | --: |
-| One change | smallest | 59% / 1.5% | 60% / 6.9% | Blamebox |
-| One change | middle | 83% / 1.8% | 86% / 5.5% | Blamebox |
-| One change | largest | 95% / 1.9% | 92% / 2.7% | Blamebox |
-| Two changes, only together | smallest | 39% / 0.7% | 30% / 31.5% | Blamebox |
-| Two changes, only together | middle | 81% / 1.2% | 63% / 20.4% | Blamebox |
-| Two changes, only together | largest | 95% / 1.2% | 90% / 8.8% | Blamebox |
-| Two changes, either one | smallest | 43% / 1.8% | 0% / 0.2% | Blamebox |
-| Two changes, either one | middle | 88% / 1.8% | 69% / 22.1% | Blamebox |
-| Two changes, either one | largest | 97% / 1.8% | 95% / 3.7% | Blamebox |
-| Nothing regressed | smallest | 68% / 0.1% | 90% / 0.0% | Delta debugging, then look for a second cause |
-| Nothing regressed | middle | 84% / 0.2% | 95% / 1.5% | Delta debugging |
-| Nothing regressed | largest | 94% / 0.3% | 99% / 0.1% | Delta debugging, then look for a second cause |
+| One change | smallest | 59% / 1.5% | 60% / 6.9% | Blamebox |
+| One change | middle | 83% / 1.8% | 86% / 5.5% | Blamebox |
+| One change | largest | 95% / 1.9% | 92% / 2.7% | Blamebox |
+| Two changes, only together | smallest | 39% / 0.7% | 30% / 31.5% | Blamebox |
+| Two changes, only together | middle | 81% / 1.2% | 63% / 20.4% | Blamebox |
+| Two changes, only together | largest | 95% / 1.2% | 90% / 8.8% | Blamebox |
+| Two changes, either one | smallest | 43% / 1.8% | 0% / 0.2% | Blamebox |
+| Two changes, either one | middle | 88% / 1.8% | 69% / 22.1% | Blamebox |
+| Two changes, either one | largest | 97% / 1.8% | 95% / 3.7% | Blamebox |
+| Nothing regressed | smallest | 68% / 0.1% | 90% / 0.0% | Delta debugging, then look for a second cause |
+| Nothing regressed | middle | 84% / 0.2% | 95% / 1.5% | Delta debugging |
+| Nothing regressed | largest | 94% / 0.3% | 99% / 0.1% | Delta debugging, then look for a second cause |
 <!-- /by-cause -->
 
 <!-- checking -->

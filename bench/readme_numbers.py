@@ -48,6 +48,11 @@ def percent(share: float, digits: int = 0) -> str:
     return f"{100 * share:.{digits}f}%"
 
 
+def scores(right: float, wrong: float) -> str:
+    """Kept on one line in a narrow column."""
+    return f"{percent(right)}\N{NO-BREAK SPACE}/\N{NO-BREAK SPACE}{percent(wrong, 1)}"
+
+
 def headline() -> str:
     rows = [r for r in read("simulated")["headline"] if r["rounds"] == 4]
     ours = next(r for r in rows if r["method"] == "blamebox")
@@ -65,15 +70,12 @@ def headline() -> str:
 
 def simulated() -> str:
     found = {(r["method"], r["rounds"]): r for r in read("simulated")["headline"]}
-    head = ["Method", *["Right", "Wrong", "Trials"] * 3]
     rows = []
     for method, name in NAMES.items():
-        cells = [name]
-        for rounds in (1, 2, 4):
-            r = found[method, rounds]
-            cells += [percent(r["right"]), percent(r["mistakes"], 1), f"{r['trials']:.0f}"]
-        rows.append(cells)
-    return table(head, rows)
+        by_budget = [found[method, rounds] for rounds in BUDGETS]
+        cells = [f"{scores(r['right'], r['mistakes'])}, {r['trials']:.0f}" for r in by_budget]
+        rows.append([name, *cells])
+    return table(["Method", "At most 120 trials", "At most 240", "At most 480"], rows)
 
 
 def goals() -> str:
@@ -172,7 +174,7 @@ def by_cause() -> str:
     ):
         for rounds, budget in BUDGETS.items():
             ours, best = _against(_cases(cause), rounds)
-            shown = [f"{percent(m['right'])} / {percent(m['wrong'], 1)}" for m in (ours, best)]
+            shown = [scores(m["right"], m["wrong"]) for m in (ours, best)]
             ahead = "Blamebox" if ours["net"] >= best["net"] else NAMES[best["method"]]
             rows.append([title, budget, *shown, ahead])
     head = ["What happened", "Budget", "Blamebox", "Best simpler method", "Ahead"]
@@ -204,8 +206,8 @@ def every_case() -> str:
         cells = [case]
         for rounds in BUDGETS:
             ours, best = _against([case], rounds)
-            mine = f"{percent(ours['right'])} / {percent(ours['wrong'], 1)}"
-            other = f"{percent(best['right'])} / {percent(best['wrong'], 1)}"
+            mine = scores(ours["right"], ours["wrong"])
+            other = scores(best["right"], best["wrong"])
             win = ours["net"] >= best["net"]
             cells += [f"**{mine}**" if win else mine, other if win else f"**{other}**"]
         rows.append(cells)
