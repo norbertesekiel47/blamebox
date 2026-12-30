@@ -263,13 +263,19 @@ def _merged_order(first: tuple[str, ...], second: tuple[str, ...]) -> tuple[str,
     return tuple(order)
 
 
+def short(text: str, most: int) -> str:
+    return text if len(text) <= most else text[: most - 1].rstrip() + "…"
+
+
 def _shown(value: Any) -> str:
-    """A setting's value, if it cannot be a secret: a number, a flag or a plain short word."""
+    """A setting's value, if it does not look like a secret: a number, a flag or plain words."""
     if value is None or isinstance(value, bool | int | float):
         return str(value)
-    if isinstance(value, str) and re.fullmatch(r"[A-Za-z-]{1,16}", value):
-        return value
-    return "(hidden)"
+    if isinstance(value, str) and re.fullmatch(
+        r"[A-Za-z]{1,16}|[a-z]{1,16}([-_ ][a-z]{1,16})+", value
+    ):
+        return short(value, 40)
+    return "(value not shown)"
 
 
 def _describe(part: Part, good: Any, bad: Any) -> str:

@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import math
+import shlex
 import sys
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
@@ -10,7 +11,7 @@ from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
-from blamebox.config import Change, Config, ConfigError, Mix, compare, load, mix, tie
+from blamebox.config import Change, Config, ConfigError, Mix, compare, load, mix, short, tie
 from blamebox.engine import Belief, Outcome, Settings, Trial, Verdict
 from blamebox.explanations import Kind, build_space
 from blamebox.runner import (
@@ -30,11 +31,11 @@ from blamebox.search import (
     NEED_EACH_OTHER,
     NOTHING_MUCH,
     ONLY_HERE,
-    RAISE_IT,
     Confirmation,
     confirm,
     confirmation_size,
     hardest_hit,
+    raise_it,
     search,
     sentence,
 )
@@ -239,9 +240,13 @@ def refusal(study: Study) -> str | None:
 
 
 def plan(study: Study) -> str:
-    each, width = study.dollars_per_trial, max(len(c.label) for c in study.changes)
+    each, labels = study.dollars_per_trial, [short(c.label, 44) for c in study.changes]
+    width = max(map(len, labels))
     lines = [f"{len(study.changes)} changes between good and bad"]
-    lines += [f"  {i + 1:>2}  {c.label:{width}}  {c.detail}" for i, c in enumerate(study.changes)]
+    lines += [
+        f"  {i:>2}  {label:{width}}  {c.detail}"
+        for i, (label, c) in enumerate(zip(labels, study.changes, strict=True), 1)
+    ]
     rows = (
         ("opening, good and bad", 2 * len(study.tasks)),
         ("whole search", study.search_trials),
@@ -301,7 +306,7 @@ def check_same_run(before: dict[str, Any], now: dict[str, Any], out: Path) -> No
             )
 
 
-async def run(study: Study, out: Path) -> Verdict:
+async def run(study: Study, out: Path, command: str = "") -> Verdict:
     from blamebox.harbor_trials import executor, remove_leftovers
 
     described = study.describe()
@@ -310,7 +315,7 @@ async def run(study: Study, out: Path) -> Verdict:
     out.mkdir(parents=True, exist_ok=True)
     log = Log(out / "results.jsonl")
     versions = {p: version(p) for p in ("blamebox", "harbor")}
-    save_json(out / "run.json", {**described, "versions": versions})
+    save_json(out / "run.json", {**described, "versions": versions, "command": command})
 
     def show(launch: Launch, outcome: TrialOutcome) -> None:
         result = {True: "pass", False: "fail", None: "crash"}[outcome.passed]
@@ -340,8 +345,8 @@ async def run(study: Study, out: Path) -> Verdict:
     settings = study.settings()
     verdict, history = await search(runner, settings, on_step)
     print("\n" + verdict_text(verdict, study))
-    if verdict.reason.endswith("budget used up"):
-        print(RAISE_IT)
+    if more := raise_it(verdict.reason, described["settings"], len(study.tasks)):
+        print(more)
     confirmation: Confirmation | None = None
     narrow: list[str] = []
     crashes = verdict.reason == CRASHES
@@ -389,6 +394,17 @@ async def run(study: Study, out: Path) -> Verdict:
     return verdict
 
 
+def _plain(error: Exception) -> str:
+    """What went wrong with a file, without the error number."""
+    if isinstance(error, FileNotFoundError):
+        return f"there is no {error.filename}"
+    if isinstance(error, NotADirectoryError):
+        return f"{error.filename} is a file, and this needs a folder"
+    if isinstance(error, IsADirectoryError):
+        return f"{error.filename} is a folder, and this needs a file"
+    return str(error)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = _arguments().parse_args(argv)
     try:
@@ -407,13 +423,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         if problem:
             raise ConfigError(problem)
         print(plan(study) + "\n")
-        asyncio.run(run(study, args.out))
+        typed = shlex.join(["uv", "run", "blamebox", *(sys.argv[1:] if argv is None else argv)])
+        asyncio.run(run(study, args.out, typed))
         from blamebox.report import write_report
 
         print(f"\nReport: {write_report(args.out)}")
         return 0
     except (ConfigError, OSError) as error:
-        print(f"blamebox: {error}", file=sys.stderr)
+        print(f"blamebox: {_plain(error)}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:
         print("\nStopped. Run the same command again to carry on.", file=sys.stderr)

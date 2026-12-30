@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from typing import Any
 
 from blamebox.engine import (
     Belief,
@@ -26,15 +27,30 @@ NOTHING_MUCH = (
     f"on average over the tasks, and by no more than {100 * Settings.big_drop:.0f} on any of them"
 )
 NEED_EACH_OTHER = "{} and {} need each other: each breaks the agent without the other. Move both"
-RAISE_IT = (
-    "To carry on, run the same command with a higher --max-trials or --max-dollars. "
-    "Trials that already ran are not paid for again."
-)
 
 ONLY_HERE = (
     "In the search the damage was only in {}. The check spreads its trials over all tasks, so it "
     "can miss that. To be sure, run again with a task folder that holds nothing else."
 )
+
+
+def raise_it(reason: str, limits: dict[str, Any], tasks: int) -> str:
+    """How to carry on after a limit ended the search. Empty if that is not why it ended."""
+    trials, dollars = limits["max_trials"], limits["max_dollars"]
+    kept = confirmation_size(tasks, limits["confirm_repeats"])
+    if reason == "trial budget used up":
+        more = f"--max-trials {2 * trials}"
+        share = f"The search could use {trials - kept} of the {trials} trials"
+    elif reason == "dollar budget used up":
+        more = f"--max-dollars {2 * dollars:g}"
+        saved = kept * limits["dollars_per_trial"]
+        share = f"The search could use ${dollars - saved:.2f} of the ${dollars:.2f}"
+    else:
+        return ""
+    return (
+        f"{share}. The rest is kept to check a culprit. To carry on, run the same command with a "
+        f"higher limit, such as {more}. Trials that already ran are not paid for again."
+    )
 
 
 def sentence(text: str) -> str:

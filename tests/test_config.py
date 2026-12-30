@@ -1,6 +1,7 @@
 """Every difference must become a change, every mix must be exact, and no secret may leak."""
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -9,6 +10,7 @@ from blamebox.config import (
     Change,
     Config,
     ConfigError,
+    _shown,
     compare,
     load,
     mix,
@@ -112,6 +114,26 @@ def test_no_secret_is_ever_described(pair: tuple[Config, Config]) -> None:
     assert SECRET not in said
     assert "high → low" in said
     assert "small → tiny" in said
+
+
+@pytest.mark.parametrize(
+    ("value", "shown"),
+    [
+        ("keep-head-and-tail", "keep-head-and-tail"),
+        ("allow all", "allow all"),
+        (
+            "cut-everything-that-is-longer-than-the-window",
+            "cut-everything-that-is-longer-than-the-…",
+        ),
+        (8000, "8000"),
+        ("Zq8vLm2x", "(value not shown)"),
+        ("aVeryLongMixedCaseWordWithoutBreaks", "(value not shown)"),
+        ("a-Zq-b", "(value not shown)"),
+        ([1, 2], "(value not shown)"),
+    ],
+)
+def test_a_value_is_shown_if_it_is_plain_words_or_a_number(value: Any, shown: str) -> None:
+    assert _shown(value) == shown
 
 
 @pytest.mark.parametrize(

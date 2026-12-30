@@ -1,5 +1,6 @@
 """The commands a person types, from two YAML files to the report. Only Docker is replaced."""
 
+import html
 import json
 import re
 import shutil
@@ -17,10 +18,12 @@ import blamebox.harbor_trials
 from blamebox.cli import main
 from blamebox.config import Mix
 from blamebox.containerbench import pretend
+from blamebox.report import _chance
 from blamebox.runner import Launch, Outcome, Task, read_json, save_json
 
 GOOD, BAD = "bench/container/good.yaml", "bench/container/bad.yaml"
 SECRET = "sk-do-not-print-me"
+OUTPUT = "verifier/test-stdout.txt"
 CHECK_COUNT = r'<th scope=row>.*?class=name>([^<]*)<.*?data-of="Check">([^<]*)<'
 
 
@@ -37,7 +40,11 @@ class Fake:
 
         async def execute(launch: Launch) -> Outcome:
             self.launched.append(launch.id)
-            if self.crash(launch):
+            crashes = self.crash(launch)
+            saved = folder / "trials" / launch.id / ("exception.txt" if crashes else OUTPUT)
+            saved.parent.mkdir(parents=True)
+            saved.write_text("what happened")
+            if crashes:
                 return Outcome(None, 0.0, ("<DockerError>",))
             outcome = await answer(launch)
             return replace(outcome, cost=None) if self.hides_cost else outcome
@@ -55,6 +62,18 @@ def fake(monkeypatch: pytest.MonkeyPatch) -> Fake:
 def command(out: Path, *more: str, good: str = GOOD, bad: str = BAD) -> list[str]:
     caps = ("--dollars-per-trial", "0.02", "--max-trials", "300", "--confirm-repeats", "2")
     return ["run", good, bad, "--tasks", "bench/tasks", "--out", str(out), *caps, *more]
+
+
+def source(run: Path) -> str:
+    return (run / "report.html").read_text()
+
+
+def replayed(run: Path) -> dict[str, Any]:
+    """The numbers behind the slider."""
+    data = re.search(r'<script type="application/json">(.*?)</script>', source(run))
+    assert data
+    numbers: dict[str, Any] = json.loads(data[1])
+    return numbers
 
 
 class Page(HTMLParser):
@@ -115,7 +134,7 @@ def test_from_two_files_to_a_confirmed_culprit(
     page = Page((out / "report.html").read_text())
     assert 'It was the model and the prompt section "Finishing" , together' in page.text
     assert {link for link in page.links if link.startswith("trials/")} == {
-        f"trials/{trial}/" for trial in first
+        f"trials/{trial}/{OUTPUT}" for trial in first
     }
     # The counts in "Confirmed" can be found again in the table of every trial.
     shown = dict(re.findall(CHECK_COUNT, (out / "report.html").read_text()))
@@ -185,8 +204,10 @@ def test_a_budget_that_was_too_small_can_be_raised(
     assert main(command(raised, "--max-trials", "130")) == 0
     printed = capsys.readouterr().out
     assert "Can't tell: trial budget used up" in printed
-    assert "run the same command with a higher --max-trials" in printed
-    assert "higher --max-trials" in Page((raised / "report.html").read_text()).text
+    # 96 of the 130 are kept for the check.
+    for said in (printed, Page((raised / "report.html").read_text()).text):
+        assert "The search could use 34 of the 130 trials" in said
+        assert "such as --max-trials 260" in said
     assert main(command(raised)) == 0
     assert "Carrying on after 34 trials" in capsys.readouterr().out
     verdicts = [json.loads((out / "verdict.json").read_text()) for out in (whole, raised)]
@@ -251,9 +272,11 @@ def test_crashes_are_reported_and_blamed(
     log = [json.loads(line) for line in (tmp_path / "results.jsonl").read_text().splitlines()]
     crashed = sum(line["event"] == "start" and line["config"] >> 5 & 1 for line in log)
     healthy = len(log) // 2 - crashed
+    assert f"{crashed} of {crashed} trials crashed with <DockerError>" in text
     assert f"With it 0 of {crashed} finished" in text
     assert f"Without it {healthy} of {healthy} finished" in text
     sure = json.loads((tmp_path / "verdict.json").read_text())["probability"]
+    assert sure < 0.99
     assert f'{100 * sure:.0f}% MCP server "docs-search"' in text
 
 
@@ -290,9 +313,9 @@ def test_a_label_cannot_break_the_page(fake: Fake, tmp_path: Path) -> None:
     configs = {name: str(tmp_path / f"{name}.yaml") for name in ("good", "bad")}
     assert main(command(tmp_path / "run", **configs)) == 0
     source = (tmp_path / "run" / "report.html").read_text()
-    assert Page(source).scripts == 3  # two of data and the page's own code
+    assert Page(source).scripts == 2  # the numbers of the chart and the page's own code
     assert evil not in source
-    assert "Good plus \\u003c/script" in source  # the name of a mix, inside the page's data
+    assert "Good plus &lt;/script" in source
 
 
 def test_report_can_be_written_while_a_run_is_going(
@@ -303,7 +326,22 @@ def test_report_can_be_written_while_a_run_is_going(
     lines = (tmp_path / "results.jsonl").read_text().splitlines(keepends=True)
     (tmp_path / "results.jsonl").write_text("".join(lines[:21]))
     assert main(["report", str(tmp_path)]) == 0
-    assert "Not finished yet" in Page((tmp_path / "report.html").read_text()).text
+    text = Page((tmp_path / "report.html").read_text()).text
+    assert "Not finished yet" in text
+    done = sum("passed" in json.loads(line) for line in lines[:21])
+    assert f"{done} trials finished so far, and {21 - 2 * done} still running or cut off" in text
+    assert "carry on: uv run blamebox run bench/container/good.yaml" in text
+    assert "No change stands out" in text
+
+    # Later in the search the changes are ranked, and the sentence repeats their numbers.
+    (tmp_path / "results.jsonl").write_text("".join(lines[:60]))
+    assert main(["report", str(tmp_path)]) == 0
+    text = Page((tmp_path / "report.html").read_text()).text
+    ranked = re.findall(r'<li class="(\w*)"><i class=switch>.*?<b>([^<]*)</b>', source(tmp_path))
+    chances = [float(html.unescape(chance).strip("<>%")) for _, chance in ranked]
+    assert chances == sorted(chances, reverse=True)
+    assert ranked[0][0] == "suspect"
+    assert f"({html.unescape(ranked[0][1])})" in text
 
 
 @pytest.mark.parametrize(
@@ -467,3 +505,66 @@ def test_the_version_and_the_module_answer(capsys: pytest.CaptureFixture[str]) -
 def test_a_bad_task_folder_gets_a_message(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["plan", GOOD, BAD, "--tasks", GOOD]) == 2
     assert GOOD in capsys.readouterr().err
+
+
+def test_the_replay_ends_at_the_verdict(fake: Fake, tmp_path: Path) -> None:
+    assert main(command(tmp_path)) == 0
+    verdict = json.loads((tmp_path / "verdict.json").read_text())
+    data = replayed(tmp_path)
+    assert data["trials"][0] == 0
+    assert data["trials"][-1] == sum("-search-" in trial for trial in fake.launched)
+    assert data["bands"][0][-1] == pytest.approx(verdict["probability"], abs=1e-3)
+    for step in range(len(data["trials"])):  # nothing is left out of the chart
+        assert sum(band[step] for band in data["bands"]) == pytest.approx(1, abs=1e-3)
+    # Both culprits come first, and each is at least as likely as the two of them together.
+    assert min(change[-1] for change in data["changes"][:2]) >= data["bands"][0][-1] - 1e-3
+    assert max(change[-1] for change in data["changes"][2:]) < 0.05
+
+
+def test_when_nothing_got_worse_the_page_has_one_number_for_it(fake: Fake, tmp_path: Path) -> None:
+    for name in ("good", "bad"):
+        text = Path(f"bench/container/{name}.yaml").read_text()
+        text = text.replace(f"{name}/", f"{Path('bench/container', name).resolve()}/")
+        (tmp_path / f"{name}.yaml").write_text(text[: text.index("  weakness:")])
+    configs = {name: str(tmp_path / f"{name}.yaml") for name in ("good", "bad")}
+    run = tmp_path / "run"
+    assert main(command(run, **configs)) == 0
+    verdict = json.loads((run / "verdict.json").read_text())
+    assert verdict["outcome"] == "no regression"
+    assert replayed(run)["bands"][0][-1] == pytest.approx(verdict["probability"], abs=1e-3)
+    text = Page(source(run)).text
+    assert "Chance it is involved" not in text
+    assert "enough to blame it" not in text
+
+
+@pytest.mark.parametrize(
+    ("chance", "shown"),
+    [(1.0, ">99%"), (0.9949, ">99%"), (0.99, "99%"), (0.5, "50%"), (0.01, "1%"), (0.0, "<1%")],
+)
+def test_no_chance_is_shown_as_certain(chance: float, shown: str) -> None:
+    assert _chance(chance) == shown
+
+
+def test_a_trial_without_saved_files_is_not_a_link(fake: Fake, tmp_path: Path) -> None:
+    assert main(command(tmp_path)) == 0
+    shutil.rmtree(tmp_path / "trials")
+    assert main(["report", str(tmp_path)]) == 0
+    assert not [link for link in Page(source(tmp_path)).links if link.startswith("trials/")]
+    assert "opens what" not in Page(source(tmp_path)).text
+
+
+@pytest.mark.parametrize(
+    ("line", "says"),
+    [
+        (["plan", "nope.yaml", BAD, "--tasks", "bench/tasks"], "there is no nope.yaml"),
+        (["plan", GOOD, BAD, "--tasks", "README.md"], "README.md is a file, and this needs a fol"),
+        (["report", "bench"], "bench is not the folder of a run"),
+    ],
+)
+def test_a_wrong_path_is_explained(
+    capsys: pytest.CaptureFixture[str], line: list[str], says: str
+) -> None:
+    assert main(line) == 2
+    said = capsys.readouterr().err
+    assert says in said
+    assert "Errno" not in said
