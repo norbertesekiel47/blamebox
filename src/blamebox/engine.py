@@ -4,7 +4,8 @@ How it works, in order:
 
 1. `infer` scores every explanation against the history. A task has an unknown difficulty and an
    unknown drop when the agent is broken, so both are averaged over a grid instead of guessed.
-2. `decide` stops the search when one explanation is probable enough, or the budget is gone.
+2. `decide` stops the search when one explanation is probable enough, when any drop is most likely
+   too small to matter, or when the budget is gone.
 3. `choose` picks the trials whose results are expected to separate the explanations most per
    dollar.
 
@@ -16,6 +17,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 from functools import lru_cache
+from math import erf
 
 import numpy as np
 import numpy.typing as npt
@@ -57,7 +59,10 @@ class Settings:
     """Probability a culprit needs before it is named."""
     sure_nothing: float = 0.9
     """The same for "no regression". Lower, because clearing a bad config by mistake costs less than
-    blaming the wrong change, and small regressions take very many trials to rule out."""
+    blaming the wrong change."""
+    small_drop: float = 0.1
+    """What "no regression" means: the pass rate fell by less than this, if at all. Ruling out any
+    drop, however small, would take forever."""
     evidence_over_chance: float = 20.0
     """To accuse, the results must also be this many times likelier under some regression than
     under none. It keeps a run of bad luck from turning into an accusation."""
@@ -107,6 +112,8 @@ class Belief:
     pass_rate: dict[float, Floats]
     """Expected pass rate per row and task, for a config that is working, half or fully broken."""
     evidence_over_chance: float
+    nothing_much: float
+    """Probability that the bad config's pass rate is lower by less than `Settings.small_drop`."""
 
 
 @dataclass(frozen=True)
@@ -169,12 +176,13 @@ TaskResults = tuple[tuple[int, int, int], ...]
 
 
 @lru_cache(maxsize=128)
-def _score_task(results: TaskResults, settings: Settings) -> tuple[Floats, Floats]:
+def _score_task(results: TaskResults, settings: Settings) -> tuple[Floats, Floats, Floats]:
     """How well each row explains one task's results.
 
-    Returns the log-likelihood per row and typical drop, and the pass rate to expect next, per
-    level, row and typical drop. Difficulty and the drop on this task are averaged out. Cached,
-    because a new batch only changes the tasks it ran on.
+    Returns three things per row and typical drop: the log-likelihood, the pass rate to expect
+    next at each level, and the fall from working to broken in points, as mean and mean square.
+    Difficulty and the drop on this task are averaged out. Cached, because a new batch only
+    changes the tasks it ran on.
     """
     strength, grid = build_space(settings.changes).strength, _grid(settings)
     configs = [config for config, _, _ in results]
@@ -198,8 +206,17 @@ def _score_task(results: TaskResults, settings: Settings) -> tuple[Floats, Float
     best = fit.max(1, keepdims=True)
     likelihood = np.exp(fit - best)
     average = likelihood @ grid.weights
-    rates = [likelihood @ (grid.weights * grid.chance[x][:, None]) / average for x in LEVELS]
-    return (np.log(average) + best)[group], np.array(rates)[:, group]
+
+    def mean(values: Floats) -> Floats:
+        return np.asarray(likelihood @ (grid.weights * values[:, None]) / average)
+
+    rates = np.array([mean(grid.chance[x]) for x in LEVELS])
+    fall = grid.chance[WORKING] - grid.chance[FULL]
+    falls = np.array([mean(fall), mean(fall**2)])
+    return (np.log(average) + best)[group], rates[:, group], falls[:, group]
+
+
+_erf = np.vectorize(erf, otypes=[np.float64])
 
 
 def infer(history: Sequence[Trial], settings: Settings) -> Belief:
@@ -215,7 +232,7 @@ def infer(history: Sequence[Trial], settings: Settings) -> Belief:
 
     # Tasks are independent once the typical drop is fixed, so their scores add up. Average over
     # the typical drop last, then compare rows and add them up per explanation.
-    by_typical = np.sum([score for score, _ in scores], axis=0)
+    by_typical = np.sum([score for score, _, _ in scores], axis=0)
     top = by_typical.max(1, keepdims=True)
     typical = np.exp(by_typical - top)
     evidence = np.log(typical.mean(1)) + top[:, 0]
@@ -225,10 +242,23 @@ def infer(history: Sequence[Trial], settings: Settings) -> Belief:
     row_probability /= row_probability.sum()
     probability = np.bincount(sp.owner, row_probability, minlength=len(sp.explanations))
 
-    rates = np.stack([(rate * typical).sum(2) for _, rate in scores], axis=2)
+    rates = np.stack([(rate * typical).sum(2) for _, rate, _ in scores], axis=2)
     none = max(float(probability[0]), 1e-300)
     odds = (1 - none) / none * s.prior_none / (1 - s.prior_none)
-    return Belief(probability, row_probability, dict(zip(LEVELS, rates, strict=True)), odds)
+
+    # The average fall over the tasks is a sum of independent parts, so close to a bell curve.
+    mean = np.mean([fall[0] for _, _, fall in scores], axis=0)
+    spread = np.sqrt(np.sum([fall[1] - fall[0] ** 2 for _, _, fall in scores], axis=0)) / s.tasks
+    below = 0.5 + 0.5 * _erf((s.small_drop - mean) / np.maximum(spread, 1e-9) / np.sqrt(2))
+    small = (below * typical).sum(1)
+    small[sp.owner == 0] = 1.0
+    return Belief(
+        probability=probability,
+        row_probability=row_probability,
+        pass_rate=dict(zip(LEVELS, rates, strict=True)),
+        evidence_over_chance=odds,
+        nothing_much=float(row_probability @ small),
+    )
 
 
 def decide(history: Sequence[Trial], belief: Belief, settings: Settings) -> Verdict | None:
@@ -236,14 +266,14 @@ def decide(history: Sequence[Trial], belief: Belief, settings: Settings) -> Verd
     s, explanations = settings, build_space(settings.changes).explanations
     leader = int(belief.probability.argmax())
     probability, explanation = float(belief.probability[leader]), explanations[leader]
-    if explanation == NO_REGRESSION and probability >= s.sure_nothing:
-        return Verdict(Outcome.NO_REGRESSION, explanation, probability, "sure")
-    if probability >= s.sure:
-        if explanation == BIGGER:
-            reason = "more than two changes are involved"
-            return Verdict(Outcome.CANT_TELL, None, probability, reason)
-        if belief.evidence_over_chance >= s.evidence_over_chance:
-            return Verdict(Outcome.NAMED, explanation, probability, "sure")
+    sure = probability >= s.sure and belief.evidence_over_chance >= s.evidence_over_chance
+    if sure and explanation == BIGGER:
+        reason = "more than two changes are involved"
+        return Verdict(Outcome.CANT_TELL, None, probability, reason)
+    if sure and explanation != NO_REGRESSION:
+        return Verdict(Outcome.NAMED, explanation, probability, "sure")
+    if belief.nothing_much >= s.sure_nothing:
+        return Verdict(Outcome.NO_REGRESSION, NO_REGRESSION, belief.nothing_much, "sure")
     if len(history) >= s.max_trials:
         return Verdict(Outcome.CANT_TELL, None, probability, "trial budget used up")
     if sum(t.cost for t in history) >= s.max_dollars:
@@ -343,6 +373,8 @@ def choose(
     cost = expected_cost(history, s)
     value = information(belief, s) * chance_to_finish(history, s)[:, None] / cost
     value *= 1 + 1e-6 * np.random.default_rng((s.seed, len(history))).random(value.shape)
+    if belief.probability.argmax() == build_space(s.changes).explanations.index(NO_REGRESSION):
+        value[1:-1] = 0  # first settle whether anything is wrong at all, with good against bad
     configs = value.argmax(0)
     tasks = np.argsort(-value.max(0))[:room]
     return tuple((int(configs[t]), int(t)) for t in tasks)

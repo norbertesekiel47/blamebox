@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import json
+import math
 import sys
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
@@ -15,7 +16,15 @@ from blamebox.engine import Belief, Outcome, Settings, Trial, Verdict
 from blamebox.explanations import build_space
 from blamebox.runner import Budget, Launch, Log, Runner, Task, find_tasks, run_tag
 from blamebox.runner import Outcome as TrialOutcome
-from blamebox.search import CRASHES, Confirmation, confirm, confirmation_size, search
+from blamebox.search import (
+    CRASHES,
+    NOTHING_MUCH,
+    RAISE_IT,
+    Confirmation,
+    confirm,
+    confirmation_size,
+    search,
+)
 
 
 @dataclass(frozen=True)
@@ -76,10 +85,11 @@ class Study:
         return mix(self.good, self.bad, self.changes, config)
 
     def describe(self) -> dict[str, Any]:
-        """What the report needs, and what must match when a run is resumed. Holds no secrets."""
+        """What the report needs, and what must match when a run carries on. Holds no secrets."""
         return {
             "changes": [{"label": c.label, "detail": c.detail} for c in self.changes],
             "tasks": [t.name for t in self.tasks],
+            "task_contents": [t.content for t in self.tasks],
             "good": self.mix(0).fingerprint(),
             "bad": self.mix(2 ** len(self.changes) - 1).fingerprint(),
             "settings": {
@@ -96,6 +106,39 @@ class Study:
         }
 
 
+LIMITS = ("max_trials", "max_dollars", "confirm_repeats")
+"""These may differ when a run carries on, so that a budget that was too small can be raised."""
+
+
+def must_match(described: dict[str, Any]) -> dict[str, Any]:
+    """The parts of a description that make two runs the same run, under names a user knows."""
+    fixed = {f"--{k.replace('_', '-')}": v for k, v in described["settings"].items()}
+    for limit in LIMITS:
+        del fixed[f"--{limit.replace('_', '-')}"]
+    return {
+        **fixed,
+        "good config": described["good"],
+        "bad config": described["bad"],
+        "tasks": [described["tasks"], described.get("task_contents")],
+    }
+
+
+def _count(text: str) -> int:
+    if not text.isdecimal() or int(text) < 1:
+        raise argparse.ArgumentTypeError(f"should be a whole number above 0, not {text}")
+    return int(text)
+
+
+def _dollars(text: str) -> float:
+    try:
+        value = float(text)
+    except ValueError:
+        value = math.nan
+    if not (math.isfinite(value) and value > 0):
+        raise argparse.ArgumentTypeError(f"should be an amount above 0, not {text}")
+    return value
+
+
 def _arguments() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="blamebox", description="Find which change made your coding agent worse."
@@ -109,17 +152,26 @@ def _arguments() -> argparse.ArgumentParser:
         command.add_argument("good", type=Path, help="config that worked (YAML)")
         command.add_argument("bad", type=Path, help="config that got worse (YAML)")
         command.add_argument("--tasks", type=Path, required=True, help="folder of Harbor tasks")
-        command.add_argument("--max-trials", type=int, default=400, help="hard cap (default 400)")
-        command.add_argument("--max-dollars", type=float, default=5.0, help="hard cap (default 5)")
+        command.add_argument(
+            "--max-trials", type=_count, default=400, help="hard cap (default 400)"
+        )
+        command.add_argument(
+            "--max-dollars", type=_dollars, default=10.0, help="hard cap (default 10)"
+        )
         command.add_argument(
             "--dollars-per-trial",
-            type=float,
+            type=_dollars,
             default=0.05,
             help="set aside per trial until real costs are known (default 0.05)",
         )
-        command.add_argument("--parallel", type=int, default=4, help="trials at once (default 4)")
         command.add_argument(
-            "--confirm-repeats", type=int, default=3, help="fresh runs per task and config"
+            "--parallel", type=_count, default=4, help="trials at once (default 4)"
+        )
+        command.add_argument(
+            "--confirm-repeats",
+            type=_count,
+            default=2,
+            help="new trials per task and config to check the culprit with (default 2)",
         )
         command.add_argument("--seed", type=int, default=0)
         if name == "run":
@@ -183,7 +235,7 @@ def verdict_text(verdict: Verdict, study: Study) -> str:
         extra = f", and {CRASHES}" if verdict.reason == CRASHES else ""
         return f"It was: {verdict.explanation.describe(names)}{extra}"
     if verdict.outcome is Outcome.NO_REGRESSION:
-        return "No regression: the bad config does as well as the good one"
+        return f"No regression: {NOTHING_MUCH}"
     return f"Can't tell: {verdict.reason}"
 
 
@@ -196,9 +248,13 @@ async def run(study: Study, out: Path) -> Verdict:
 
     described = study.describe()
     if (out / "run.json").exists():
-        before = json.loads((out / "run.json").read_text())
-        if {k: before[k] for k in described} != described:
-            raise ConfigError(f"{out} holds a run with other configs, tasks or limits")
+        before, now = must_match(json.loads((out / "run.json").read_text())), must_match(described)
+        differs = [name for name in now if before.get(name) != now[name]]
+        if differs:
+            raise ConfigError(
+                f"{out} holds a run with a different value for {', '.join(differs)}. "
+                "Give this one a new --out"
+            )
     out.mkdir(parents=True, exist_ok=True)
     log = Log(out / "results.jsonl")
     versions = {p: version(p) for p in ("blamebox", "harbor")}
@@ -219,10 +275,10 @@ async def run(study: Study, out: Path) -> Verdict:
         tag=run_tag(out),
         on_trial=show,
     )
-    lost = runner.charge_lost()
-    if lost:
-        print(f"Resuming. {len(lost)} trials were cut off and count as spent.")
-        remove_leftovers(lost)
+    runner.charge_past()
+    if log.launches:
+        print(f"Carrying on after {budget.trials} trials and ${budget.spent:.2f}.")
+        remove_leftovers(log.lost())
 
     def on_step(history: list[Trial], belief: Belief) -> None:
         print(f"{len(history):4} trials  ${budget.spent:6.2f}  {leader(belief, study)}", flush=True)
@@ -230,6 +286,8 @@ async def run(study: Study, out: Path) -> Verdict:
     settings = study.settings()
     verdict, _ = await search(runner, settings, on_step)
     print("\n" + verdict_text(verdict, study))
+    if verdict.reason.endswith("budget used up"):
+        print(RAISE_IT)
     confirmation: Confirmation | None = None
     crashes = verdict.reason == CRASHES
     if verdict.outcome is Outcome.NAMED and verdict.explanation and not crashes:
@@ -281,7 +339,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(plan(study) + "\nNothing has been run.")
             if problem:
                 print(f"\nA run with these limits would be refused. {problem}.")
-            return 0
+            return 2 if problem else 0
         if problem:
             raise ConfigError(problem)
         print(plan(study) + "\n")

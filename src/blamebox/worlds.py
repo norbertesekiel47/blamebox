@@ -23,6 +23,8 @@ class Case:
     cause: str
     changes: int = 8
     tasks: int = 12
+    base: float = 1.2
+    """How easy the tasks are for the good config, in log-odds. 1.2 is a 77% pass rate."""
     drop: float = 2.0
     """Average drop of a broken config, in log-odds. 2.0 takes a 77% pass rate to 31%."""
     uneven: float = 0.4
@@ -119,7 +121,7 @@ def build(case: Case, seed: int, max_trials: int) -> SimulatedWorld:
     if case.lumpy:
         base = rng.choice([4.0, 0.3, -2.5], size=n_tasks, p=[0.4, 0.45, 0.15])
     else:
-        base = rng.normal(1.2, 1.0, n_tasks)
+        base = rng.normal(case.base, 1.0, n_tasks)
     drop = np.clip(rng.normal(case.drop, case.uneven * case.drop, n_tasks), 0, None)
     drop *= rng.random(n_tasks) >= case.untouched
 

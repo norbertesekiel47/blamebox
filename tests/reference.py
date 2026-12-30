@@ -4,8 +4,8 @@ It shares nothing with the engine but the settings, so agreement means both are 
 misread the model in the same way.
 """
 
-from itertools import combinations
-from math import exp, log
+from itertools import combinations, product
+from math import exp, log, prod
 
 from blamebox.engine import Settings, Trial
 from blamebox.explanations import Explanation, Kind, either, one, together
@@ -80,7 +80,7 @@ def joint(
     for explanation, prior, broken in ways_to_be_broken(settings):
         total = 0.0
         for typical in settings.typical_drops:
-            product = 1.0
+            all_tasks = 1.0
             for task in range(settings.tasks):
                 over_task = 0.0
                 for b, e, weight in _grid(settings, typical):
@@ -90,8 +90,8 @@ def joint(
                             chance = _chance(b, e, broken[t.config])
                             p *= chance if t.passed else 1 - chance
                     over_task += p
-                product *= over_task
-            total += product / len(settings.typical_drops)
+                all_tasks *= over_task
+            total += all_tasks / len(settings.typical_drops)
         out.append((explanation, prior * total, broken))
     return out
 
@@ -122,3 +122,26 @@ def information(history: list[Trial], settings: Settings, config: int, task: int
         chance = sum(w for _, w, _ in joint(longer, settings)) / seen
         expected += chance * uncertainty(probabilities(longer, settings))
     return uncertainty(now) - expected
+
+
+def nothing_much(history: list[Trial], settings: Settings) -> float:
+    """Probability that good beats bad by less than `small_drop`, going through every case."""
+    small = everything = 0.0
+    bad = 2**settings.changes - 1
+    for _, prior, broken in ways_to_be_broken(settings):
+        for typical in settings.typical_drops:
+            tasks = []
+            for task in range(settings.tasks):
+                points = []
+                for b, e, weight in _grid(settings, typical):
+                    for t in history:
+                        if t.task == task and t.passed is not None:
+                            chance = _chance(b, e, broken[t.config])
+                            weight *= chance if t.passed else 1 - chance
+                    points.append((weight, _chance(b, e, 0) - _chance(b, e, broken[bad])))
+                tasks.append(points)
+            for case in product(*tasks):
+                weight = prior * prod(w for w, _ in case)
+                everything += weight
+                small += weight * (sum(fall for _, fall in case) / len(case) < settings.small_drop)
+    return small / everything

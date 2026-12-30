@@ -21,10 +21,12 @@ arguments are only ever described by name.
 import hashlib
 import json
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qsl, urlsplit
 
 import yaml
 
@@ -36,7 +38,23 @@ Part = tuple[str, str]
 FIELDS = ("agent", "import_path", "version", "model", "prompt", "skills", "mcp_servers")
 INTRO = "introduction"
 INSTRUCTION = "{{ instruction }}"
-_SECRET_NAME = re.compile(r"key|token|secret|passw|credential|auth|cookie", re.IGNORECASE)
+_SECRET_WORDS = frozenset(
+    (
+        "key",
+        "apikey",
+        "token",
+        "secret",
+        "password",
+        "passwd",
+        "credential",
+        "credentials",
+        "cookie",
+    )
+)
+_SECRET_VALUE = re.compile(
+    r"\b(?:sk|pk|rk)[-_][\w-]{8,}|\bgh[a-z]_\w{10,}|\bgithub_pat_\w+|\bxox[a-z]-\S+"
+    r"|\bAKIA[0-9A-Z]{12,}|\beyJ[\w-]{10,}\.|\bBearer\s+[^\s$]+"
+)
 _REFERENCE = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_]*\}")
 
 
@@ -119,14 +137,32 @@ class Skill:
         return hash(self.content)
 
 
-def _refuse_secrets(where: str, values: Mapping[str, Any]) -> None:
-    for name, value in values.items():
-        written_out = isinstance(value, str) and value and not _REFERENCE.search(value)
-        if _SECRET_NAME.search(name) and written_out:
+def _refuse_secrets(where: str, values: Iterable[tuple[str, Any]]) -> None:
+    """Refuse a value that has the name or the look of a secret. Harbor saves configs to disk."""
+    for name, value in values:
+        if not isinstance(value, str) or not value or _REFERENCE.search(value):
+            continue
+        words = {w.lower() for w in re.findall(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])", str(name))}
+        if words & _SECRET_WORDS or _SECRET_VALUE.search(value):
             raise ConfigError(
                 f"{where}.{name} looks like a secret written into the file. "
-                f'Put it in your environment and write "${{{name.upper()}}}" here instead.'
+                "Put it in your environment and refer to it, like ${MY_TOKEN}"
             )
+
+
+def _server_values(server: Mapping[str, Any]) -> Iterator[tuple[str, Any]]:
+    """Everything in an MCP server that could hold a secret, under the name it goes by."""
+    for field in ("headers", "env"):
+        yield from (server.get(field) or {}).items()
+    url = str(server.get("url") or "")
+    yield "url", url
+    yield from parse_qsl(urlsplit(url).query)
+    args = [str(arg) for arg in server.get("args") or []]
+    for arg, following in pairwise([*args, ""]):
+        name, _, value = arg.partition("=")
+        yield "args", arg
+        if name.startswith("-"):
+            yield name, value or ("" if following.startswith("-") else following)
 
 
 def _read(path: Path) -> dict[str, Any]:
@@ -157,13 +193,15 @@ def _read(path: Path) -> dict[str, Any]:
 def load(path: Path) -> Config:
     raw = _read(path)
     settings, env = dict(raw.get("settings") or {}), dict(raw.get("env") or {})
-    _refuse_secrets("settings", settings)
-    _refuse_secrets("env", env)
+    _refuse_secrets("settings", settings.items())
+    _refuse_secrets("env", env.items())
 
     parts: dict[Part, Any] = {
         ("agent", ""): {k: raw[k] for k in ("agent", "import_path") if raw.get(k)}
     }
     for field in ("model", "version"):
+        if isinstance(raw.get(field), float):  # YAML reads 2.10 and 2.1 as the same number
+            raise ConfigError(f'{path}: put the {field} in quotes, like "{raw[field]}"')
         if raw.get(field) is not None:
             parts[field, ""] = str(raw[field])
     sections: dict[str, str] = {}
@@ -181,9 +219,10 @@ def load(path: Path) -> Config:
     for server in raw.get("mcp_servers") or []:
         if not isinstance(server, dict) or not server.get("name"):
             raise ConfigError(f"{path}: every MCP server needs a name")
-        if not isinstance(server.get("headers") or {}, dict):
-            raise ConfigError(f"{path}: headers of {server['name']} should be a mapping")
-        _refuse_secrets(f"mcp_servers.{server['name']}.headers", server.get("headers") or {})
+        for field, kind in (("headers", dict), ("env", dict), ("args", list)):
+            if not isinstance(server.get(field) or kind(), kind):
+                raise ConfigError(f"{path}: {field} of {server['name']} has the wrong form")
+        _refuse_secrets(f"mcp_servers.{server['name']}", _server_values(server))
         parts["MCP server", str(server["name"])] = server
     for name, value in settings.items():
         parts["setting", str(name)] = value
@@ -287,7 +326,7 @@ class Mix:
     def fingerprint(self) -> str:
         """Same fingerprint, same config. Uses skill contents, not where the folder is."""
         content = {**self.__dict__, "skills": sorted((s.path.name, s.content) for s in self.skills)}
-        return hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
+        return hashlib.sha256(json.dumps(content, sort_keys=True, default=str).encode()).hexdigest()
 
     def prompt_template(self) -> str:
         """The prompt as a Harbor template: the text as written, then the task's instruction."""

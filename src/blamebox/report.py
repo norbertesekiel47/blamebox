@@ -17,7 +17,7 @@ import numpy as np
 from blamebox.engine import Belief, Settings, Trial, infer
 from blamebox.explanations import Explanation, Kind, build_space
 from blamebox.runner import Launch, Outcome, read_log
-from blamebox.search import CRASHES
+from blamebox.search import CRASHES, NOTHING_MUCH, RAISE_IT
 
 RESULT = {True: "pass", False: "fail", None: "crash"}
 WORDS = {"pass": "Passed", "fail": "Failed", "crash": "Crashed", "lost": "Cut off"}
@@ -115,14 +115,16 @@ def _headline(run: Run) -> tuple[str, str]:
     sure = f"{100 * v['probability']:.0f}% likely after {searched} trials"
     sure += f", then checked with {run.fresh} new ones." if run.fresh else "."
     if v["kind"] == Kind.NONE:
-        return "Nothing got worse", f"{sure} The bad config does as well as the good one."
+        return "Nothing got worse", f"{sure} {NOTHING_MUCH[:1].upper()}{NOTHING_MUCH[1:]}."
     if not names:
         top = int(run.beliefs[-1][1].probability.argmax())
         lead = build_space(len(run.labels)).explanations[top].describe(run.labels)
-        reason = escape(v["reason"][:1].upper() + v["reason"][1:])
-        return "Can't tell which change it was", (
-            f"{reason}. The best lead is {escape(lead)}, at {100 * v['probability']:.0f}%."
-        )
+        said = [escape(v["reason"][:1].upper() + v["reason"][1:]) + "."]
+        if any(o and o.passed is not None for _, o in run.log):
+            said.append(f"The best lead is {escape(lead)}, at {100 * v['probability']:.0f}%.")
+        if v["reason"].endswith("budget used up"):
+            said.append(RAISE_IT)
+        return "Can't tell which change it was", " ".join(said)
     if run.about_crashes:
         return f"It was {names[0]}", f"With it the agent crashes instead of finishing. {sure}"
     title = {
@@ -132,7 +134,7 @@ def _headline(run: Run) -> tuple[str, str]:
     }[Kind(v["kind"])].format(*names)
     pair = {
         Kind.TOGETHER: "Neither does harm without the other. ",
-        Kind.EITHER: "Either one is enough, so undoing only one will not help. ",
+        Kind.EITHER: "Each does harm alone, so undoing only one is not enough. ",
     }.get(Kind(v["kind"]), "")
     return title, pair + sure
 
@@ -143,6 +145,13 @@ def _headline(run: Run) -> tuple[str, str]:
 def _cost(run: Run) -> str:
     settings, mixes = run.about["settings"], len({x.config for x, _ in run.log})
     minutes = sum(o.seconds for _, o in run.log if o) / 60
+    unknown = sum(o is None or o.cost is None for _, o in run.log)
+    guess = (
+        f""" That is partly an estimate: {unknown} trials reported no cost, and each counts as
+  about ${settings["dollars_per_trial"]:.2f}."""
+        if unknown
+        else ""
+    )
     return f"""
 <section>
   <h2>What it cost</h2>
@@ -150,7 +159,7 @@ def _cost(run: Run) -> str:
   in {mixes} of the {2 ** len(run.labels)} possible mixes.
   <strong>${run.dollars:.2f}</strong> of at most ${settings["max_dollars"]:.2f}.
   <strong>{minutes:.0f} minutes</strong> of agent time, with {settings["parallel"]} trials
-  at once.</p>
+  at once.{guess}</p>
 </section>"""
 
 
@@ -345,12 +354,19 @@ def _chart(run: Run) -> str:
     heads = "".join(f"<th scope=col>{escape(name)}</th>" for name in names)
     data = _script_data({"trials": xs, "p": percent})
     opening = 2 * len(run.about["tasks"])
+    points = f"{100 * run.settings.small_drop:.0f} points"
+    nothing = (
+        f""" It says that nothing got worse once a drop of {points} or more is less than 10% likely.
+  The line for "no regression" means no drop at all, so it can stay lower."""
+        if run.verdict and run.verdict["kind"] == Kind.NONE
+        else ""
+    )
     return f"""
 <section>
   <h2>How it made up its mind</h2>
   <p class=lead>How likely each explanation was as the search went on. The first {opening} trials
-  only compare good with bad, so nothing can stand out before that. It takes 97% to blame a change,
-  and 90% to say that nothing got worse.</p>
+  only compare good with bad, so nothing can stand out before that. It takes 97% to blame a
+  change.{nothing}</p>
   <figure class=chart tabindex=0 aria-label="Probability of each explanation by trial">
     <p class=when>After <b>{xs[-1]}</b> trials</p>
     <ul class=chances>{legend}</ul>

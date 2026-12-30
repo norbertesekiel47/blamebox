@@ -21,6 +21,14 @@ from blamebox.stats import difference
 
 CRASHES = "with it the agent crashes instead of finishing"
 
+NOTHING_MUCH = (
+    f"if the bad config is worse at all, then by less than {100 * Settings.small_drop:.0f} points"
+)
+RAISE_IT = (
+    "To carry on, run the same command with a higher --max-trials or --max-dollars. "
+    "Trials that already ran are not paid for again."
+)
+
 GIVE_UP_AFTER = 8
 """Stop if this many trials crashed and none finished: the setup is broken, not the agent."""
 
@@ -106,9 +114,14 @@ class Comparison:
 class Confirmation:
     adding: Comparison
     removing: Comparison
+    cut_short: str = ""
 
     @property
     def summary(self) -> str:
+        return self._result + self.cut_short
+
+    @property
+    def _result(self) -> str:
         if self.adding.holds and self.removing.holds:
             return "confirmed"
         if self.adding.holds:
@@ -164,4 +177,10 @@ async def confirm(
         trials += done
         if runner.stopped:
             break
-    return compare_arms(trials, explanation, settings.changes)
+    found = compare_arms(trials, explanation, settings.changes)
+    if len(trials) == len(cells):
+        return found
+    short = f"The {runner.stopped} after {len(trials)} of {len(cells)} trials".replace(
+        "budget", "budget was"
+    )
+    return replace(found, cut_short=f". {short}")

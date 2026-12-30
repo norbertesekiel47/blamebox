@@ -46,7 +46,7 @@ class Explanation:
             case Kind.TOGETHER:
                 return " and ".join(labels) + ", only together"
             case Kind.EITHER:
-                return "either " + " or ".join(labels) + ", each enough alone"
+                return "either " + " or ".join(labels) + ", each does harm alone"
             case Kind.BIGGER:
                 return "something involving more than two changes"
 

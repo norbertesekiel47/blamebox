@@ -140,7 +140,8 @@ def test_a_killed_run_resumes_without_paying_twice(tmp_path: Path) -> None:
 
     second = Agent()
     runner = make(tmp_path / "cut", second)
-    lost = runner.charge_lost()
+    lost = runner.log.lost()
+    runner.charge_past()
     again, resumed = asyncio.run(search(runner, SETTINGS))
     assert (again, resumed) == (verdict, history)
     finished_first = {launch.key for launch in first.ran} - {launch.key for launch in lost}
@@ -149,6 +150,48 @@ def test_a_killed_run_resumes_without_paying_twice(tmp_path: Path) -> None:
     assert runner.budget.trials == len(history) + len(lost)
     ids = [launch.id for launch in runner.log.launches.values()]
     assert len(ids) == len(set(ids))
+
+
+def test_every_trial_in_the_log_counts_against_the_caps(tmp_path: Path) -> None:
+    """Also those this run never asks for, for example because a config was edited since."""
+    runner = make(tmp_path, Agent())
+    asyncio.run(runner.batch("search", [(0, 0), (0, 1), (1, 0)]))
+    runner.log.close()
+    agent = Agent()
+    runner = make(tmp_path, agent, trials=5)
+    runner.fingerprint = lambda c: f"edited{c}"
+    runner.charge_past()
+    assert runner.budget.trials == 3
+    assert runner.budget.spent == pytest.approx(0.3)
+    asyncio.run(runner.batch("search", [(0, 0), (0, 1), (1, 0)]))
+    assert len(agent.ran) == 2
+    assert runner.stopped == "trial budget used up"
+    assert len(runner.log.launches) == runner.budget.trials == 5
+
+
+def test_only_trials_not_started_again_are_cleaned_up(tmp_path: Path) -> None:
+    for _ in range(3):
+        runner = make(tmp_path, Agent(die_after=0))
+        with pytest.raises(PowerCut):
+            asyncio.run(runner.batch("search", [(0, 0)]))
+        runner.log.close()
+    log = Log(tmp_path / "results.jsonl")
+    assert len(log.launches) == 3
+    assert [launch.id for launch in log.lost()] == ["run-search-c0-task0-r0-again2"]
+
+
+def test_a_damaged_line_is_named(tmp_path: Path) -> None:
+    runner = make(tmp_path, Agent())
+    asyncio.run(runner.batch("search", [(0, 0), (0, 1)]))
+    runner.log.close()
+    path = tmp_path / "results.jsonl"
+    lines = path.read_bytes().splitlines(keepends=True)
+    path.write_bytes(b"".join([lines[0][:20] + b"\n", *lines[1:]]))
+    for read in (Log, read_log):
+        with pytest.raises(ConfigError, match="line 1 of"):
+            read(path)
+    path.write_bytes(b"".join(lines[1:]))  # what the message says to do
+    assert len(read_log(path)) == 1
 
 
 def test_a_line_cut_short_is_dropped(tmp_path: Path) -> None:
@@ -249,6 +292,12 @@ def test_confirmation_uses_only_fresh_trials(tmp_path: Path) -> None:
     assert found.adding.harmed == found.removing.harmed == (0, 12)
     assert found.summary == "confirmed"
     assert found.adding.drop[1] > 0.6
+
+
+def test_a_check_cut_short_by_the_budget_says_so(tmp_path: Path) -> None:
+    runner = make(tmp_path, Agent(), trials=22)
+    found = asyncio.run(confirm(runner, one(2), SETTINGS, repeats=3))
+    assert found.summary == "confirmed. The trial budget was used up after 22 of 48 trials"
 
 
 @pytest.mark.parametrize(

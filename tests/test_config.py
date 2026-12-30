@@ -58,7 +58,7 @@ version: "2.1.0"
 model: small
 prompt: prompt.md
 skills: [review, same]
-mcp_servers: [{{name: docs, transport: stdio, command: docs, args: [--key, {SECRET}]}}]
+mcp_servers: [{{name: docs, transport: stdio, command: docs, args: [--mode, {SECRET}]}}]
 settings: {{reasoning_effort: high, note: {SECRET}}}
 env: {{MODE: {SECRET}, API_KEY: "${{API_KEY}}"}}
 """,
@@ -74,7 +74,7 @@ version: "2.2.0"
 model: tiny
 prompt: prompt.md
 skills: [review, same]
-mcp_servers: [{{name: docs, transport: stdio, command: docs, args: [--key, {SECRET}2]}}]
+mcp_servers: [{{name: docs, transport: stdio, command: docs, args: [--mode, {SECRET}2]}}]
 settings: {{reasoning_effort: low, note: {SECRET}2}}
 env: {{MODE: {SECRET}2, API_KEY: "${{API_KEY}}"}}
 """,
@@ -105,13 +105,37 @@ def test_no_secret_is_ever_described(pair: tuple[Config, Config]) -> None:
     assert "small → tiny" in said
 
 
-@pytest.mark.parametrize("where", ["settings: {api_key: abc}", "env: {GITHUB_TOKEN: abc}"])
+@pytest.mark.parametrize(
+    "where",
+    [
+        "settings: {api_key: abc}",
+        "settings: {apiKey: abc}",
+        "settings: {note: sk-live-12345678}",
+        "env: {GITHUB_TOKEN: abc}",
+        "env: {PASSWORD: hunter2}",
+        "mcp_servers: [{name: docs, url: 'https://docs.example/x?api_key=abc'}]",
+        "mcp_servers: [{name: docs, headers: {X-Api: sk-live-12345678}}]",
+        "mcp_servers: [{name: docs, args: [--token, abc]}]",
+        "mcp_servers: [{name: docs, args: [--token=abc]}]",
+        "mcp_servers: [{name: docs, env: {SECRET: abc}}]",
+    ],
+)
 def test_refuses_a_secret_written_into_the_file(tmp_path: Path, where: str) -> None:
     path = tmp_path / "a.yaml"
     path.write_text(f"agent: claude-code\n{where}\n")
     with pytest.raises(ConfigError, match="environment") as refusal:
         load(path)
-    assert "abc" not in str(refusal.value)
+    assert not any(s in str(refusal.value) for s in ("abc", "hunter2", "12345678"))
+
+
+def test_a_name_that_only_contains_a_secret_word_is_fine(tmp_path: Path) -> None:
+    path = tmp_path / "a.yaml"
+    names = "auth_mode: oauth, tokenizer: cl100k, keyboard: vim, max_tokens: 'many'"
+    path.write_text(
+        f"agent: claude-code\nsettings: {{{names}}}\n"
+        "mcp_servers: [{name: docs, args: [--port, '80', --quiet], url: 'https://x.example/?q=a'}]"
+    )
+    assert ("setting", "keyboard") in load(path).parts
 
 
 def test_the_two_ends_are_the_two_configs(pair: tuple[Config, Config]) -> None:

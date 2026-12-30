@@ -125,7 +125,8 @@ async def measure(
         budget=Budget(10**9, max_dollars - others, estimate),
         tag=run_tag(folder),
     )
-    remove_leftovers(runner.charge_lost())
+    runner.charge_past()
+    remove_leftovers(log.lost())
     results: dict[str, list[bool]] = {arm: [] for arm in arms}
     crashed = 0
     print(f"{len(arms)} configs, {len(tasks)} tasks, {repeats} times: {len(cells)} trials")

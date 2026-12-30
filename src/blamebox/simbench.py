@@ -74,7 +74,7 @@ class Score:
     """What confirming said about the culprit Blamebox named: confirmed, partly or not confirmed."""
 
 
-CHECK_REPEATS = 3
+CHECK_REPEATS = 2
 
 
 def cap(case: Case, rounds: int) -> int:

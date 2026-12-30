@@ -74,6 +74,25 @@ def run_tag(folder: Path) -> str:
     return "bb" + hashlib.sha256(str(folder.resolve()).encode()).hexdigest()[:6]
 
 
+def _parse(content: bytes, path: Path) -> tuple[dict[str, Launch], dict[str, Outcome]]:
+    launches: dict[str, Launch] = {}
+    outcomes: dict[str, Outcome] = {}
+    for number, line in enumerate(content.splitlines(), 1):
+        try:
+            entry = json.loads(line)
+            if entry.pop("event") == "start":
+                launches[entry["id"]] = Launch(**entry)
+            elif (trial := entry.pop("id")) in launches:
+                entry["exceptions"] = tuple(entry["exceptions"])
+                outcomes[trial] = Outcome(**entry)
+        except (ValueError, KeyError, TypeError, AttributeError):
+            raise ConfigError(
+                f"line {number} of {path} is damaged. Delete that line to carry on. "
+                "Its trial will run again if it is needed"
+            ) from None
+    return launches, outcomes
+
+
 class Log:
     """The append-only results file. Holds a lock, so two runs cannot spend from one budget."""
 
@@ -89,18 +108,7 @@ class Log:
         whole = content[: content.rfind(b"\n") + 1]
         if whole != content:
             self._file.truncate(len(whole))  # a line cut short by a crash
-        self.launches: dict[str, Launch] = {}
-        self.outcomes: dict[str, Outcome] = {}
-        for line in whole.splitlines():
-            self._read(json.loads(line))
-
-    def _read(self, entry: dict[str, Any]) -> None:
-        kind = entry.pop("event")
-        if kind == "start":
-            self.launches[entry["id"]] = Launch(**entry)
-        else:
-            trial = entry.pop("id")
-            self.outcomes[trial] = Outcome(**{**entry, "exceptions": tuple(entry["exceptions"])})
+        self.launches, self.outcomes = _parse(whole, path)
 
     def _write(self, entry: dict[str, Any]) -> None:
         self._file.write(json.dumps(entry).encode() + b"\n")
@@ -120,7 +128,10 @@ class Log:
         return {self.launches[t].key: t for t in self.outcomes}
 
     def lost(self) -> list[Launch]:
-        return [launch for t, launch in self.launches.items() if t not in self.outcomes]
+        """Trials that a crash cut off and that have not been started again since."""
+        latest = {launch.key: t for t, launch in self.launches.items()}
+        cut_off = [t for t in latest.values() if t not in self.outcomes]
+        return [self.launches[t] for t in cut_off]
 
     def close(self) -> None:
         self._file.close()
@@ -128,15 +139,8 @@ class Log:
 
 def read_log(path: Path) -> list[tuple[Launch, Outcome | None]]:
     """The log without taking the lock, for reports. A line still being written is skipped."""
-    launches: dict[str, Launch] = {}
-    outcomes: dict[str, Outcome] = {}
-    for line in path.read_bytes().split(b"\n")[:-1]:
-        entry = json.loads(line)
-        if entry.pop("event") == "start":
-            launches[entry["id"]] = Launch(**entry)
-        else:
-            trial = entry.pop("id")
-            outcomes[trial] = Outcome(**{**entry, "exceptions": tuple(entry["exceptions"])})
+    content = path.read_bytes()
+    launches, outcomes = _parse(content[: content.rfind(b"\n") + 1], path)
     return [(launch, outcomes.get(t)) for t, launch in launches.items()]
 
 
@@ -187,14 +191,22 @@ class Runner:
     on_trial: Callable[[Launch, Outcome], None] = lambda launch, outcome: None
     _repeats: Counter[tuple[str, int, int]] = field(default_factory=Counter)
     _batches: int = 0
+    _paid: set[str] = field(default_factory=set)
 
-    def charge_lost(self) -> list[Launch]:
-        """Count trials that a crash cut off. Call once, before the first batch."""
-        lost = self.log.lost()
-        for _ in lost:
+    def __post_init__(self) -> None:
+        self._estimate = self.budget.dollars_per_trial
+
+    def charge_past(self) -> None:
+        """Count every trial in the log, also those cut off and those not asked for again.
+
+        Call it once, before the first batch. After it, a trial from the log is free.
+        """
+        for trial in self.log.launches:
+            outcome = self.log.outcomes.get(trial)
             self.budget.trials += 1
-            self.budget.spent += self.budget.dollars_per_trial
-        return lost
+            self.budget.in_flight += 1
+            self.budget.settle(outcome.cost if outcome else None)
+            self._paid.add(trial)
 
     def _key(self, phase: str, config: int, task: int, repeat: int) -> str:
         identity = [self.fingerprint(config), self.tasks[task].content, phase, repeat]
@@ -206,13 +218,14 @@ class Runner:
         known = self.log.finished()
         jobs = []
         for config, task in cells:
-            self.stopped = self.budget.take()
+            repeat = self._repeats[phase, config, task]
+            key = self._key(phase, config, task, repeat)
+            stored = known.get(key)
+            self.stopped = None if stored in self._paid else self.budget.take()
             if self.stopped:
                 break
-            repeat = self._repeats[phase, config, task]
             self._repeats[phase, config, task] += 1
-            key = self._key(phase, config, task, repeat)
-            jobs.append(self._one(known.get(key), key, phase, config, task, repeat))
+            jobs.append(self._one(stored, key, phase, config, task, repeat))
         return list(await asyncio.gather(*jobs))
 
     async def _one(
@@ -231,5 +244,9 @@ class Runner:
             outcome = await self.execute(launch)
             self.log.end(trial, outcome)
             self.on_trial(launch, outcome)
-        cost = self.budget.settle(outcome.cost)
+        if known not in self._paid:
+            self.budget.settle(outcome.cost)
+        # Not what the budget charged, which depends on the trials before it. A run that carries
+        # on has to see the same costs again to make the same choices.
+        cost = self._estimate if outcome.cost is None else outcome.cost
         return Trial(config, task, outcome.passed, cost)

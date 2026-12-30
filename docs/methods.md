@@ -88,9 +88,17 @@ A culprit is named when both are true:
 The second rule is separate because the first can be met by elimination. If nothing much fits, bad
 luck may still leave one explanation ahead.
 
-"No regression" takes 90%. Clearing a config by mistake costs less than blaming the wrong change, and
-a small regression takes very many trials to rule out. If the trials or dollars run out first, the
-answer is "can't tell", with the best lead shown and marked as a lead.
+"No regression" has its own rule. No number of trials can show that two configs are exactly alike,
+because a tiny drop would look the same. So Blamebox asks a question it can answer: how likely is it
+that the bad config passes at least 10 points less often? When that falls below 10%, it says that
+nothing got worse. The bar is lower than for blame, because clearing a config by mistake costs less
+than blaming the wrong change.
+
+While "no regression" is the most likely explanation, it runs only good and bad. Asking *what* is
+wrong is a waste as long as probably nothing is.
+
+If the trials or dollars run out first, the answer is "can't tell". The best lead is shown and marked
+as a lead. You can raise the limit and carry on from there.
 
 ## When the agent does not start
 
@@ -127,14 +135,17 @@ Before a trial starts, its expected cost is set aside. It starts only if everyth
 everything set aside for running trials, still fits. If a trial turns out dearer than any before, the
 amount set aside goes up. So the cap can be passed only by the surprise in trials already running.
 
+Everything in a run's log counts against its limits, whether or not the search still needs it.
+
 Each trial writes a line before it starts and one when it ends. After a crash, the search runs again
 from the beginning. Given the same results it asks for the same trials, finds them in the file, and
 carries on where it stopped. A trial that started but never finished counts as paid.
 
 ## Where it fails
 
-**Small drops need many trials.** If the bad config passes 10 points less often, a hundred trials can
-be too few for anyone, and Blamebox then says "can't tell". It does not say "probably fine".
+**Small drops need many trials, and very small ones are ignored.** At 15 or 20 points, a hundred
+trials can be too few for anyone, and Blamebox then says "can't tell". Below 10 points, it is built to
+say that nothing got worse.
 
 **Unequal either-one pairs are the hardest supported case.** When one member hides most of what the
 other does, the stronger one alone explains nearly everything. The benchmark has the numbers per case.
@@ -142,9 +153,9 @@ other does, the stronger one alone explains nearly everything. The benchmark has
 **It leaves no answer where a simpler method gives one.** Methods that always guess are right more
 often than Blamebox names something, on small budgets. They are also wrong far more often.
 
-**On blatant regressions, delta debugging is as good.** If the pass rate falls from 95% to 20%, few
-repeats are needed, and halving the list of changes works. It is also cheaper when nothing
-regressed, since it can stop right after comparing good with bad.
+**On blatant regressions with one cause, delta debugging is as good.** If the pass rate falls from 95%
+to 20%, few repeats are needed, and halving the list of changes works. It is also cheaper when nothing
+regressed, since it stops right after comparing good with bad.
 
 **Causes of three or more changes are declined, not found.** Neither are three separate culprits.
 
@@ -154,7 +165,9 @@ effect. The trials of a batch are spread over tasks, which helps. The benchmark 
 sudden jumps to show how much this costs.
 
 **It assumes that a change does the same kind of harm everywhere.** A change that helps on half of the
-tasks and hurts on the other half breaks that. The average can look like no regression.
+tasks and hurts on the other half breaks that. It can be blamed for the tasks it hurts, or cleared
+because the average did not move. In a reviewer's test with 100 such worlds, it was blamed in 51 and
+cleared in 36.
 
 **It needs tasks that the good config can pass.** If good fails everywhere, there is nothing to lose.
 Four tasks is about the least that works. More tasks with fewer repeats beats the reverse.

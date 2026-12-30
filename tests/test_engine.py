@@ -87,6 +87,15 @@ def test_information_matches_the_slow_version() -> None:
             assert fast[config, task] == pytest.approx(slow, abs=1e-9)
 
 
+@pytest.mark.parametrize("seed", range(4))
+def test_the_chance_of_nothing_much_matches_the_slow_version(seed: int) -> None:
+    """Up to the bell curve the engine puts in place of the real spread over the tasks."""
+    settings = Settings(3, 3, 100, difficulty=(-1.0, 1.0, 3.0), small_drop=0.2)
+    history = some_history(seed, n=6 * seed, changes=3, tasks=3)
+    slow = reference.nothing_much(history, settings)
+    assert infer(history, settings).nothing_much == pytest.approx(slow, abs=0.06)
+
+
 # --- Rules that hold for any history ---------------------------------------------------------
 
 
@@ -181,7 +190,7 @@ def _belief(settings: Settings, leader: Explanation, probability: float, odds: f
     explanations = build_space(settings.changes).explanations
     p = np.full(len(explanations), (1 - probability) / (len(explanations) - 1))
     p[explanations.index(leader)] = probability
-    return Belief(p, np.empty(0), {}, odds)
+    return Belief(p, np.empty(0), {}, odds, nothing_much=float(p[0]))
 
 
 def test_names_nothing_until_it_is_sure() -> None:
@@ -198,6 +207,35 @@ def test_clearing_a_config_takes_less_than_accusing_one() -> None:
     verdict = decide([], _belief(s, NO_REGRESSION, 0.91, 1), s)
     assert verdict is not None
     assert verdict.outcome is Outcome.NO_REGRESSION
+
+
+def test_a_drop_too_small_to_matter_is_no_regression() -> None:
+    s = Settings(changes=4, tasks=2, max_trials=100)
+    vague = _belief(s, one(1), 0.6, 1e6)
+    assert decide([], vague, s) is None
+    verdict = decide([], replace(vague, nothing_much=0.92), s)
+    assert verdict is not None
+    assert (verdict.outcome, verdict.probability) == (Outcome.NO_REGRESSION, 0.92)
+
+
+def test_a_sure_culprit_is_named_even_if_its_drop_is_small() -> None:
+    s = Settings(changes=4, tasks=2, max_trials=100)
+    verdict = decide([], replace(_belief(s, one(1), 0.98, 1e6), nothing_much=0.95), s)
+    assert verdict is not None
+    assert verdict.explanation == one(1)
+
+
+def test_only_good_and_bad_run_while_nothing_seems_wrong() -> None:
+    settings, checked = Settings(changes=6, tasks=6, max_trials=200), 0
+    for seed in range(8):
+        rng, history = np.random.default_rng(seed), list[Trial]()
+        while not (step := next_step(history, settings)).verdict:
+            assert step.belief is not None
+            if step.belief.probability.argmax() == 0:  # "no regression" comes first in the list
+                checked += len(history) >= 12
+                assert {config for config, _ in step.launch} <= {0, 63}
+            history += [Trial(c, t, bool(rng.random() < 0.8)) for c, t in step.launch]
+    assert checked > 20
 
 
 def test_a_likely_culprit_is_not_named_when_luck_explains_it() -> None:
