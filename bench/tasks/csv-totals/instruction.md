@@ -1,0 +1,1 @@
+`/app/sales.csv` has the columns region, product, units and price. Write `/app/totals.json`: an object that maps each region to its revenue (units times price), rounded to two decimals. Skip rows where units or price is empty or not a number. Region names differ in case and in spaces around them, so use the trimmed, lower-case name.

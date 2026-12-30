@@ -1,0 +1,1 @@
+`split(total_cents, people)` in `/app/bill.py` loses cents. It must return a list of `people` whole numbers of cents that adds up to exactly `total_cents`, with no two shares more than one cent apart and the larger shares first. It must also work for negative totals, which are refunds: there the shares further from zero come first. For fewer than one person, raise ValueError.

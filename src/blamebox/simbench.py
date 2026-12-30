@@ -283,6 +283,17 @@ def _git(*args: str) -> str:
     return done.stdout.strip()
 
 
+def provenance(command: str, plan: Path) -> dict[str, Any]:
+    """What a results file needs to be traced back: the command, the commit and the plan."""
+    return {
+        "command": command,
+        "commit": _git("rev-parse", "HEAD"),
+        "uncommitted_changes": bool(_git("status", "--porcelain", "--untracked-files=no")),
+        "plan_sha256": hashlib.sha256(plan.read_bytes()).hexdigest(),
+        "machine": platform.platform(),
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawTextHelpFormatter
@@ -296,6 +307,8 @@ def main() -> None:
     plan = load(args.plan, args.seeds)
     if args.worlds:
         plan = Plan(**{**plan.__dict__, "worlds": args.worlds})
+    command = f"uv run python -m blamebox.simbench {args.plan} --out {args.out}"
+    source = provenance(command, args.plan)
     started = time.time()
     scores = run(plan, args.workers)
     rows = summarise(scores)
@@ -325,12 +338,8 @@ def main() -> None:
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         payload = {
-            "command": f"uv run python -m blamebox.simbench {args.plan} --out {args.out}",
-            "commit": _git("rev-parse", "HEAD"),
-            "uncommitted_changes": bool(_git("status", "--porcelain", "--untracked-files=no")),
-            "plan_sha256": hashlib.sha256(args.plan.read_bytes()).hexdigest(),
+            **source,
             "seeds": {"set": args.seeds, "first": plan.first_seed, "worlds": plan.worlds},
-            "machine": platform.platform(),
             "seconds": seconds,
             "headline": headline(scores, plan),
             "goals": goals(rows, plan),

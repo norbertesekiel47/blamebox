@@ -192,6 +192,14 @@ def test_names_nothing_until_it_is_sure() -> None:
     assert (verdict.outcome, verdict.explanation) == (Outcome.NAMED, one(1))
 
 
+def test_clearing_a_config_takes_less_than_accusing_one() -> None:
+    s = Settings(changes=4, tasks=2, max_trials=100)
+    assert decide([], _belief(s, NO_REGRESSION, 0.89, 1), s) is None
+    verdict = decide([], _belief(s, NO_REGRESSION, 0.91, 1), s)
+    assert verdict is not None
+    assert verdict.outcome is Outcome.NO_REGRESSION
+
+
 def test_a_likely_culprit_is_not_named_when_luck_explains_it() -> None:
     s = Settings(changes=4, tasks=2, max_trials=100)
     assert decide([], _belief(s, one(1), 0.98, 19), s) is None

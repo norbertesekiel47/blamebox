@@ -1,0 +1,8 @@
+region,product,units,price
+North,apple,3,1.25
+ north ,pear,2,0.99
+South,apple,,1.25
+SOUTH,plum,10,0.333
+East,fig,4,n/a
+east,fig,1,2.5
+West,kiwi,7,0.15

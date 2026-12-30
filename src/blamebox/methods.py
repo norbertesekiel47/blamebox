@@ -12,8 +12,9 @@ from typing import Any
 
 import numpy as np
 
-from blamebox.engine import Outcome, Settings, Trial, Verdict, decide, infer, next_step
+from blamebox.engine import Outcome, Settings, Trial, Verdict, decide, infer
 from blamebox.explanations import NO_REGRESSION, Explanation, either, one, together
+from blamebox.search import search_step
 from blamebox.stats import fisher_worse
 from blamebox.worlds import OutOfBudget, World
 
@@ -38,11 +39,10 @@ def settings_for(world: World, seed: int) -> Settings:
 def blamebox(world: World, seed: int, overrides: dict[str, Any] | None = None) -> Verdict:
     settings = replace(settings_for(world, seed), **(overrides or {}))
     while True:
-        step = next_step(world.history, settings)
+        step = search_step(world.history, settings)
         if step.verdict:
             return step.verdict
-        for config, task in step.launch:
-            world.run(config, task)
+        world.run_all(step.launch)
 
 
 def best_guess(history: list[Trial], settings: Settings) -> Verdict:
@@ -58,8 +58,8 @@ def _run_design(world: World, seed: int, configs: list[int]) -> None:
     """Spend the whole budget evenly, in random order so slow drift hits every config alike."""
     rounds = world.left // (len(configs) * world.tasks)
     cells = [(c, t) for _ in range(rounds) for c in configs for t in range(world.tasks)]
-    for index in np.random.default_rng((seed, 31)).permutation(len(cells)):
-        world.run(*cells[int(index)])
+    shuffled = np.random.default_rng((seed, 31)).permutation(len(cells))
+    world.run_all([cells[int(index)] for index in shuffled])
 
 
 def _design(world: World, kind: str, seed: int) -> list[int]:
@@ -120,10 +120,8 @@ class _Tester:
         self.world, self.repeats, self.alpha = world, repeats, alpha
         self.bad = 2**world.changes - 1
         self.answers: dict[int, bool] = {}
-        for _ in range(controls):
-            for task in range(world.tasks):
-                world.run(0, task)
-                world.run(self.bad, task)
+        each = [(config, task) for task in range(world.tasks) for config in (0, self.bad)]
+        world.run_all(each * controls)
 
     def regression_exists(self) -> bool:
         return fisher_worse(*_tally(self.world, self.bad), *_tally(self.world, 0)) < self.alpha
@@ -140,8 +138,7 @@ class _Tester:
         world = self.world
         good, bad = _tally(world, 0), _tally(world, self.bad)
         for _ in range(self.repeats):
-            for task in range(world.tasks):
-                world.run(config, task)
+            world.run_all([(config, task) for task in range(world.tasks)])
             here = _tally(world, config)
             worse_than_good = fisher_worse(*here, *good) < self.alpha
             better_than_bad = fisher_worse(*bad, *here) < self.alpha
@@ -155,7 +152,7 @@ def _ddmin(suspects: list[int], tester: _Tester) -> list[int]:
     """Zeller's ddmin: the smallest set it can reach that still breaks the agent."""
     pieces = 2
     while len(suspects) >= 2:
-        chunks = [list(c) for c in np.array_split(suspects, pieces)]
+        chunks = [[int(s) for s in c] for c in np.array_split(suspects, pieces)]
         smaller = next((c for c in chunks if tester.broken(c)), None)
         if smaller is not None:
             suspects, pieces = smaller, 2
@@ -168,7 +165,7 @@ def _ddmin(suspects: list[int], tester: _Tester) -> list[int]:
             pieces = min(2 * pieces, len(suspects))
         else:
             break
-    return [int(s) for s in suspects]
+    return suspects
 
 
 def delta_debugging(

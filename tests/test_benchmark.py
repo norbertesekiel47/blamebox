@@ -9,7 +9,7 @@ from blamebox.engine import Outcome, Verdict
 from blamebox.explanations import NO_REGRESSION, Explanation, either, one, together
 from blamebox.methods import make
 from blamebox.simbench import cap, goals, grade, load, net, play, summarise
-from blamebox.worlds import CAUSES, Case, OutOfBudget, World, build
+from blamebox.worlds import CAUSES, Case, OutOfBudget, SimulatedWorld, build
 
 PLAN = load(Path("bench/simulated.toml"))
 EASY = {"alpha": 0.05, "correct": False, "controls": 3, "repeats": 3}
@@ -51,7 +51,7 @@ def test_grades(verdict: Verdict, truth: Explanation | None, expected: str) -> N
     assert grade(verdict, truth) == expected
 
 
-def _damage(world: World, *changes: int) -> float:
+def _damage(world: SimulatedWorld, *changes: int) -> float:
     """Average drop against the good config with only these changes present."""
     config = sum(1 << c for c in changes)
     return float((world.logit[0] - world.logit[config]).mean())

@@ -1,0 +1,167 @@
+"""The two things a run does: search for the culprit, then confirm it with fresh trials."""
+
+from collections.abc import Callable
+from dataclasses import dataclass, replace
+
+from blamebox.engine import (
+    Belief,
+    Outcome,
+    Settings,
+    Step,
+    Trial,
+    Verdict,
+    choose,
+    decide,
+    infer,
+    next_step,
+)
+from blamebox.explanations import NO_REGRESSION, Explanation, build_space
+from blamebox.runner import Runner
+from blamebox.stats import difference
+
+CRASHES = "with it the agent crashes instead of finishing"
+
+GIVE_UP_AFTER = 8
+"""Stop if this many trials crashed and none finished: the setup is broken, not the agent."""
+
+
+def crash_step(history: list[Trial], settings: Settings) -> Step | None:
+    """What to do about crashes: name the change that causes them, or run trials to find it.
+
+    The same question as the main one, with "it ran" in place of "it passed". The main search
+    learns nothing from a crash, so while this question is open it also picks the trials.
+    Otherwise the search would try a config that never starts until the budget is gone. A few
+    random crashes name no change here, for the reason a few failed tasks do not.
+    """
+    if sum(t.passed is None for t in history) < 3:
+        return None
+    ran = [replace(t, passed=t.passed is not None) for t in history]
+    belief = infer(ran, settings)
+    verdict = decide(ran, belief, replace(settings, max_trials=10**9, max_dollars=float("inf")))
+    if verdict:
+        if verdict.outcome is not Outcome.NAMED:
+            return None
+        return Step(verdict=replace(verdict, reason=CRASHES), belief=belief)
+    leader = build_space(settings.changes).explanations[int(belief.probability.argmax())]
+    if leader == NO_REGRESSION:
+        return None
+    return Step(launch=choose(ran, belief, settings), belief=belief)
+
+
+def search_step(history: list[Trial], settings: Settings) -> Step:
+    """The next batch or the verdict. Everything that can end a search, apart from hard caps."""
+    step = next_step(history, settings)
+    crash = crash_step(history, settings)
+    if crash and crash.verdict:
+        return replace(step, launch=(), verdict=crash.verdict)
+    if len(history) >= GIVE_UP_AFTER and all(t.passed is None for t in history):
+        reason = "every trial crashed, with the good config too. See the exceptions"
+        return replace(step, launch=(), verdict=Verdict(Outcome.CANT_TELL, None, 0.0, reason))
+    if crash and not step.verdict:
+        return replace(step, launch=crash.launch)
+    return step
+
+
+async def search(
+    runner: Runner,
+    settings: Settings,
+    on_step: Callable[[list[Trial], Belief], None] = lambda history, belief: None,
+) -> tuple[Verdict, list[Trial]]:
+    history: list[Trial] = []
+    while True:
+        step = search_step(history, settings)
+        belief = step.belief or infer(history, settings)
+        on_step(history, belief)
+        if step.verdict:
+            return step.verdict, history
+        trials = await runner.batch("search", step.launch)
+        if not trials:
+            reason = runner.stopped or "budget used up"
+            top = float(belief.probability.max())
+            return Verdict(Outcome.CANT_TELL, None, top, reason), history
+        history += trials
+
+
+@dataclass(frozen=True)
+class Comparison:
+    """Pass rates of two configs that differ only by the named culprit."""
+
+    question: str
+    healthy: tuple[int, int]
+    """Passes and finished trials without the culprit."""
+    harmed: tuple[int, int]
+    """The same with it."""
+
+    @property
+    def drop(self) -> tuple[float, float, float]:
+        """How much the culprit lowers the pass rate, with a 95% interval."""
+        return difference(*self.harmed, *self.healthy)
+
+    @property
+    def holds(self) -> bool:
+        return self.drop[1] > 0
+
+
+@dataclass(frozen=True)
+class Confirmation:
+    adding: Comparison
+    removing: Comparison
+
+    @property
+    def summary(self) -> str:
+        if self.adding.holds and self.removing.holds:
+            return "confirmed"
+        if self.adding.holds:
+            return (
+                "partly confirmed: it breaks the good config, but removing it does not repair "
+                "the bad one, so something else may be wrong too"
+            )
+        if self.removing.holds:
+            return (
+                "partly confirmed: removing it repairs the bad config, but adding it does not "
+                "break the good one, so it may need another change to do harm"
+            )
+        return "not confirmed"
+
+
+def confirmation_arms(explanation: Explanation, changes: int) -> tuple[int, int, int, int]:
+    """good, good plus culprit, bad, bad minus culprit."""
+    bad = 2**changes - 1
+    culprit = sum(1 << c for c in explanation.changes)
+    return 0, culprit, bad, bad ^ culprit
+
+
+def confirmation_size(tasks: int, repeats: int) -> int:
+    return 4 * tasks * repeats
+
+
+def compare_arms(trials: list[Trial], explanation: Explanation, changes: int) -> Confirmation:
+    good, harmed, bad, repaired = confirmation_arms(explanation, changes)
+
+    def tally(config: int) -> tuple[int, int]:
+        results = [t.passed for t in trials if t.config == config and t.passed is not None]
+        return sum(results), len(results)
+
+    return Confirmation(
+        adding=Comparison("good, against good plus the culprit", tally(good), tally(harmed)),
+        removing=Comparison("bad minus the culprit, against bad", tally(repaired), tally(bad)),
+    )
+
+
+async def confirm(
+    runner: Runner, explanation: Explanation, settings: Settings, repeats: int
+) -> Confirmation:
+    """Test the culprit on trials the search never saw.
+
+    The search picked its culprit because the results looked bad for it, so those results
+    overstate the drop. Only fresh trials give an honest size.
+    """
+    arms = confirmation_arms(explanation, settings.changes)
+    cells = [(c, t) for _ in range(repeats) for t in range(settings.tasks) for c in arms]
+    trials: list[Trial] = []
+    for start in range(0, len(cells), settings.parallel):
+        done = await runner.batch("confirm", cells[start : start + settings.parallel])
+        trials += done
+        if runner.stopped:
+            break
+    return compare_arms(trials, explanation, settings.changes)

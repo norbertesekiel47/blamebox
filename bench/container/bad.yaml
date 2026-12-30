@@ -1,0 +1,12 @@
+# The config after a week of edits. Six things changed at once.
+import_path: blamebox.scripted:ScriptedAgent
+version: "1.5"
+model: scripted/small-2
+prompt: bad/prompt.md
+skills: [bad/skills/check-your-work]
+mcp_servers:
+  - {name: docs-search, transport: stdio, command: docs-search}
+settings:
+  effort: low
+  tasks_dir: bench/tasks
+  weakness: {together: ["model=scripted/small-2", "as few commands as possible"]}

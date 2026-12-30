@@ -1,0 +1,54 @@
+# The container benchmark: planted culprits, every trial in Docker, no API key.
+good = "bench/container/good.yaml"
+bad = "bench/container/bad.yaml"
+tasks = "bench/tasks"
+use_tasks = ["cli-units", "csv-totals", "intervals", "money-split", "paginate", "slugs"]
+max_trials = 96
+seed = 1
+
+[method.blamebox]
+[method."leave-one-out + Fisher"]
+alpha = 0.3
+correct = true
+[method."add-one-in + Fisher"]
+alpha = 0.4
+correct = true
+[method."delta debugging + recheck"]
+alpha = 0.1
+controls = 3
+repeats = 2
+
+[[case]]
+name = "one, a skill"
+kind = "one"
+culprit = ['skill "check-your-work"']
+weakness = { either = ["if the diff touches more than one file"] }
+
+[[case]]
+name = "one, an MCP server"
+kind = "one"
+culprit = ['MCP server "docs-search"']
+weakness = { either = ["mcp server docs-search"] }
+
+[[case]]
+name = "both together, model and prompt"
+kind = "together"
+culprit = ["model", 'prompt section "Finishing"']
+weakness = { together = ["model=scripted/small-2", "as few commands as possible"] }
+
+[[case]]
+name = "either alone, version or setting"
+kind = "either"
+culprit = ["version", 'setting "effort"']
+weakness = { either = ["version=1.5", "setting effort=low"] }
+
+[[case]]
+name = "nothing regressed"
+kind = "none"
+culprit = []
+
+[[case]]
+name = "does not start, version"
+kind = "one"
+culprit = ["version"]
+weakness = { start = { either = ["version=1.5"] } }

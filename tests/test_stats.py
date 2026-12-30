@@ -2,7 +2,7 @@
 
 import pytest
 
-from blamebox.stats import fisher_worse, paired_difference, wilson
+from blamebox.stats import difference, fisher_worse, paired_difference, wilson
 
 
 def test_fisher_on_the_lady_tasting_tea() -> None:
@@ -37,3 +37,17 @@ def test_paired_difference() -> None:
     assert (mean, low, high) == pytest.approx((0.5, 0.5 - 0.5658, 0.5 + 0.5658), abs=1e-4)
     with pytest.raises(ValueError, match="equally long"):
         paired_difference([1], [])
+
+
+def test_a_drop_and_its_interval_match_published_values() -> None:
+    """Newcombe (1998), method 10, example (a): 56/70 against 48/80 gives 0.0524 to 0.3339."""
+    drop, low, high = difference(48, 80, 56, 70)
+    assert drop == pytest.approx(0.2)
+    assert (low, high) == pytest.approx((0.0524, 0.3339), abs=1e-4)
+
+
+def test_a_drop_from_nothing_is_no_information() -> None:
+    drop, low, high = difference(0, 0, 0, 0)
+    assert low <= -0.99
+    assert high >= 0.99
+    assert drop == 0

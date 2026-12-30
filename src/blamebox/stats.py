@@ -29,6 +29,23 @@ def wilson(hits: int, total: int, z: float = Z95) -> tuple[float, float]:
     return max(0.0, centre - half), min(1.0, centre + half)
 
 
+def difference(hits: int, total: int, hits_ref: int, total_ref: int) -> tuple[float, float, float]:
+    """How far the first rate is below the reference, with Newcombe's 95% interval.
+
+    It combines two Wilson intervals, so it holds up with few trials and with rates near 0 or 1.
+    """
+    if not total or not total_ref:
+        return 0.0, -1.0, 1.0
+    p, ref = hits / total, hits_ref / total_ref
+    (low, high), (ref_low, ref_high) = wilson(hits, total), wilson(hits_ref, total_ref)
+    drop = ref - p
+    return (
+        drop,
+        drop - sqrt((ref - ref_low) ** 2 + (high - p) ** 2),
+        drop + sqrt((ref_high - ref) ** 2 + (p - low) ** 2),
+    )
+
+
 def paired_difference(a: list[int], b: list[int], z: float = Z95) -> tuple[float, float, float]:
     """Mean of a - b with a 95% interval, for two methods scored on the same worlds."""
     if len(a) != len(b) or not a:

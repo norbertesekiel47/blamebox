@@ -1,0 +1,1 @@
+`nights(start, end)` and `overlap(a, b)` in `/app/stays.py` are wrong. A stay is a pair of ISO dates, the arrival day and the departure day. `nights` must return the number of nights. `overlap` must return how many nights two stays share, never less than 0. A stay that ends on the day another begins shares no night with it.

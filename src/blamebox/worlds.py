@@ -4,6 +4,8 @@ A `Case` describes a family of worlds and a seed picks one member. The engine ne
 here except pass, fail or crash, and a cost.
 """
 
+from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -47,37 +49,50 @@ class Case:
             raise ValueError(f"unknown cause {self.cause!r}")
 
 
-@dataclass
-class World:
-    """One simulated regression. `run` is the only thing a method may call."""
+@dataclass(kw_only=True)
+class World(ABC):
+    """Something to run trials in, simulated or real. A method may only call `run_all`."""
+
+    changes: int
+    tasks: int
+    max_trials: int
+    history: list[Trial] = field(default_factory=list)
+    tally: dict[int, tuple[int, int]] = field(default_factory=dict)
+    """Passes and finished trials so far, per config."""
+
+    @property
+    def left(self) -> int:
+        return self.max_trials - len(self.history)
+
+    @abstractmethod
+    def run_all(self, cells: Sequence[tuple[int, int]]) -> None:
+        """Run (config, task) cells. Raises when the budget is gone, so no method can overspend."""
+
+    def record(self, trial: Trial) -> None:
+        self.history.append(trial)
+        if trial.passed is not None:
+            passes, finished = self.tally.get(trial.config, (0, 0))
+            self.tally[trial.config] = passes + trial.passed, finished + 1
+
+
+@dataclass(kw_only=True)
+class SimulatedWorld(World):
+    """One simulated regression."""
 
     case: Case
     truth: Explanation | None
     """The right answer, or None when the right answer is to decline."""
     logit: npt.NDArray[np.float64]
     price: npt.NDArray[np.float64]
-    max_trials: int
     rng: np.random.Generator
     shift_sign: float
     jump_at: int
-    history: list[Trial] = field(default_factory=list)
-    tally: dict[int, tuple[int, int]] = field(default_factory=dict)
-    """Passes and finished trials so far, per config."""
 
-    @property
-    def changes(self) -> int:
-        return self.case.changes
-
-    @property
-    def tasks(self) -> int:
-        return self.case.tasks
-
-    @property
-    def left(self) -> int:
-        return self.max_trials - len(self.history)
+    def run_all(self, cells: Sequence[tuple[int, int]]) -> None:
+        for config, task in cells:
+            self.run(config, task)
 
     def run(self, config: int, task: int) -> bool | None:
-        """Launch one trial. Raises when the budget is gone, so no method can overspend."""
         if self.left <= 0:
             raise OutOfBudget
         order = len(self.history)
@@ -86,10 +101,7 @@ class World:
         crashed, roll, noise = self.rng.random(), self.rng.random(), self.rng.normal(0, 0.2)
         passed = None if crashed < self.case.crash else bool(roll < chance)
         cost = float(self.price[config, task] * np.exp(noise))
-        self.history.append(Trial(config, task, passed, cost))
-        if passed is not None:
-            passes, finished = self.tally.get(config, (0, 0))
-            self.tally[config] = passes + passed, finished + 1
+        self.record(Trial(config, task, passed, cost))
         return passed
 
 
@@ -97,7 +109,7 @@ class OutOfBudget(Exception):
     """The trial cap was reached."""
 
 
-def build(case: Case, seed: int, max_trials: int) -> World:
+def build(case: Case, seed: int, max_trials: int) -> SimulatedWorld:
     rng = np.random.default_rng((seed, 7919))
     k, n_tasks = case.changes, case.tasks
     picked = [int(c) for c in rng.permutation(k)]
@@ -129,7 +141,9 @@ def build(case: Case, seed: int, max_trials: int) -> World:
     # One change moves the price of a trial, as swapping the model does.
     pricey = present[:, rng.integers(k)]
     price = 0.1 * np.exp(rng.normal(0, 0.5, n_tasks))[None, :] * np.where(pricey, 3.0, 1.0)[:, None]
-    return World(
+    return SimulatedWorld(
+        changes=k,
+        tasks=n_tasks,
         case=case,
         truth=truth,
         logit=logit,

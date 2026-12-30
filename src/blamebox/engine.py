@@ -54,7 +54,10 @@ class Settings:
     seed: int = 0
 
     sure: float = 0.97
-    """Probability an explanation needs before it is reported."""
+    """Probability a culprit needs before it is named."""
+    sure_nothing: float = 0.9
+    """The same for "no regression". Lower, because clearing a bad config by mistake costs less than
+    blaming the wrong change, and small regressions take very many trials to rule out."""
     evidence_over_chance: float = 20.0
     """To accuse, the results must also be this many times likelier under some regression than
     under none. It keeps a run of bad luck from turning into an accusation."""
@@ -233,12 +236,12 @@ def decide(history: Sequence[Trial], belief: Belief, settings: Settings) -> Verd
     s, explanations = settings, build_space(settings.changes).explanations
     leader = int(belief.probability.argmax())
     probability, explanation = float(belief.probability[leader]), explanations[leader]
+    if explanation == NO_REGRESSION and probability >= s.sure_nothing:
+        return Verdict(Outcome.NO_REGRESSION, explanation, probability, "sure")
     if probability >= s.sure:
         if explanation == BIGGER:
             reason = "more than two changes are involved"
             return Verdict(Outcome.CANT_TELL, None, probability, reason)
-        if explanation == NO_REGRESSION:
-            return Verdict(Outcome.NO_REGRESSION, explanation, probability, "sure")
         if belief.evidence_over_chance >= s.evidence_over_chance:
             return Verdict(Outcome.NAMED, explanation, probability, "sure")
     if len(history) >= s.max_trials:

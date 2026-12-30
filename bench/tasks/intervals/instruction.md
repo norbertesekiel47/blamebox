@@ -1,0 +1,1 @@
+Write `/app/intervals.py` with `merge(intervals)` and `gaps(intervals)`. An interval is a pair of integers, start and end, with start less than end. `merge` returns the sorted list of intervals after joining those that overlap or touch. `gaps` returns the intervals between the merged ones. Neither may change its input. Return lists of tuples.

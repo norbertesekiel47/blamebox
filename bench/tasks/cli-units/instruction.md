@@ -1,0 +1,1 @@
+Add a `--to` option to `/app/convert.py`. `python3 /app/convert.py 5 --from km --to mi` must print `3.11`. Support the units km, mi, m and ft in both directions. Always print two decimals. An unknown unit must exit with status 2 and print nothing to standard output.

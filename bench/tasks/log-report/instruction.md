@@ -1,0 +1,1 @@
+Read `/app/server.log` and write `/app/report.txt` with one line for each hour that has at least one ERROR, in time order: the hour as `YYYY-MM-DD HH:00`, a space, and the number of ERROR lines. A line that starts with a space continues the entry above it and is not counted. Only the level field counts, not the word ERROR inside a message.

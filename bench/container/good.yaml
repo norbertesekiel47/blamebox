@@ -1,0 +1,11 @@
+# The config that worked. The agent is scripted, so this needs Docker but no API key.
+import_path: blamebox.scripted:ScriptedAgent
+version: "1.4"
+model: scripted/small-1
+prompt: good/prompt.md
+skills: [good/skills/check-your-work]
+settings:
+  effort: medium
+  tasks_dir: bench/tasks
+  # What breaks this agent. The same in both files, so it is not one of the changes.
+  weakness: {together: ["model=scripted/small-2", "as few commands as possible"]}

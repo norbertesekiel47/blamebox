@@ -1,0 +1,1 @@
+`page(items, number, size)` in `/app/pages.py` has bugs. Pages start at 1. It must return a dict with `items`, `page`, `pages` (the number of pages, at least 1), `has_next` and `has_previous`. A page number below 1 means page 1, and one past the end means the last page.
