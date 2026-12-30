@@ -1,0 +1,309 @@
+"""Turn two agent configs into named changes, and build any mix of them.
+
+A config is a YAML file:
+
+    agent: claude-code            # or  import_path: my_agent:MyAgent
+    version: "2.1.0"
+    model: anthropic/claude-haiku-5-5
+    prompt: prompt.md             # split into sections at its headings
+    skills: [skills/review]       # folders, named by their last part
+    mcp_servers: [{name: docs, transport: stdio, command: docs-server}]
+    settings: {reasoning_effort: low}
+    env: {API_KEY: "${API_KEY}"}
+
+Each config is flattened into parts, such as the model, or one prompt section. A change is a part
+that differs, and a mix takes each part from the good or the bad side. That is the whole idea.
+
+Nothing here prints a value that could be a secret: environment values, headers and server
+arguments are only ever described by name.
+"""
+
+import hashlib
+import json
+import re
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from blamebox.explanations import MAX_CHANGES
+
+Part = tuple[str, str]
+"""(kind, name), for example ("prompt section", "Testing"). Kinds with one member have no name."""
+
+FIELDS = ("agent", "import_path", "version", "model", "prompt", "skills", "mcp_servers")
+INTRO = "introduction"
+INSTRUCTION = "{{ instruction }}"
+_SECRET_NAME = re.compile(r"key|token|secret|passw|credential|auth|cookie", re.IGNORECASE)
+_REFERENCE = re.compile(r"\$\{[A-Za-z_][A-Za-z0-9_]*\}")
+
+
+class ConfigError(ValueError):
+    """The config cannot be used. The message says what to change."""
+
+
+@dataclass(frozen=True)
+class Config:
+    """One side, as parts. Section order is kept apart because it is not a value of any part."""
+
+    parts: Mapping[Part, Any]
+    sections: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Change:
+    """One difference between good and bad. Usually one part, sometimes several that move as one."""
+
+    label: str
+    detail: str
+    parts: tuple[Part, ...]
+
+
+# --- Reading ---------------------------------------------------------------------------------
+
+
+def split_sections(text: str) -> dict[str, str]:
+    """Markdown split at its headings, outside code fences. Repeated headings get a number."""
+    sections: dict[str, str] = {}
+    name, lines, fenced = INTRO, list[str](), False
+
+    def close() -> None:
+        body = "".join(lines)
+        if not body.strip():
+            return
+        unique, count = name, 2
+        while unique in sections:
+            unique, count = f"{name} ({count})", count + 1
+        sections[unique] = body
+
+    for line in text.splitlines(keepends=True):
+        if line.lstrip().startswith(("```", "~~~")):
+            fenced = not fenced
+        heading = None if fenced else re.match(r"#{1,6}\s+(.+?)\s*#*\s*$", line)
+        if heading:
+            close()
+            name, lines = heading[1], []
+        lines.append(line)
+    close()
+    return sections
+
+
+def folder_hash(folder: Path) -> str:
+    """Hash of every file name and content under a folder. Ignores caches and system files."""
+    digest = hashlib.sha256()
+    for path in sorted(folder.rglob("*")):
+        relative = path.relative_to(folder)
+        if path.is_file() and not {"__pycache__", ".DS_Store"} & set(relative.parts):
+            mode = "x" if path.stat().st_mode & 0o100 else "-"
+            digest.update(f"{relative.as_posix()}\0{mode}\0".encode())
+            digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
+@dataclass(frozen=True)
+class Skill:
+    path: Path
+    content: str
+    """Hash of the folder. Two skills are the same if this is, wherever they live."""
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, Skill) and self.content == other.content
+
+    def __hash__(self) -> int:
+        return hash(self.content)
+
+
+def _refuse_secrets(where: str, values: Mapping[str, Any]) -> None:
+    for name, value in values.items():
+        written_out = isinstance(value, str) and value and not _REFERENCE.search(value)
+        if _SECRET_NAME.search(name) and written_out:
+            raise ConfigError(
+                f"{where}.{name} looks like a secret written into the file. "
+                f'Put it in your environment and write "${{{name.upper()}}}" here instead.'
+            )
+
+
+def load(path: Path) -> Config:
+    raw = yaml.safe_load(path.read_text())
+    if not isinstance(raw, dict):
+        raise ConfigError(f"{path} should be a YAML mapping")
+    unknown = sorted(set(raw) - {*FIELDS, "settings", "env"})
+    if unknown:
+        raise ConfigError(f"{path}: unknown field {', '.join(unknown)}")
+    if bool(raw.get("agent")) == bool(raw.get("import_path")):
+        raise ConfigError(f"{path}: give either agent or import_path")
+    settings, env = dict(raw.get("settings") or {}), dict(raw.get("env") or {})
+    _refuse_secrets("settings", settings)
+    _refuse_secrets("env", env)
+
+    parts: dict[Part, Any] = {
+        ("agent", ""): {k: raw[k] for k in ("agent", "import_path") if raw.get(k)}
+    }
+    for field in ("model", "version"):
+        if raw.get(field) is not None:
+            parts[field, ""] = str(raw[field])
+    sections: dict[str, str] = {}
+    if raw.get("prompt"):
+        sections = split_sections((path.parent / raw["prompt"]).read_text())
+    for name, body in sections.items():
+        parts["prompt section", name] = body
+    for entry in raw.get("skills") or []:
+        folder = (path.parent / entry).resolve()
+        if not (folder / "SKILL.md").is_file():
+            raise ConfigError(f"{path}: {entry} has no SKILL.md")
+        parts["skill", folder.name] = Skill(folder, folder_hash(folder))
+    for server in raw.get("mcp_servers") or []:
+        if not isinstance(server, dict) or not server.get("name"):
+            raise ConfigError(f"{path}: every MCP server needs a name")
+        _refuse_secrets(f"mcp_servers.{server['name']}.headers", server.get("headers") or {})
+        parts["MCP server", str(server["name"])] = server
+    for name, value in settings.items():
+        parts["setting", str(name)] = value
+    for name, value in env.items():
+        parts["environment variable", str(name)] = str(value)
+    return Config(parts, tuple(sections))
+
+
+# --- Comparing -------------------------------------------------------------------------------
+
+
+def _merged_order(first: tuple[str, ...], second: tuple[str, ...]) -> tuple[str, ...]:
+    """All sections: `first` in its order, with extras from `second` after what they followed."""
+    order = list(first)
+    for index, name in enumerate(second):
+        if name not in order:
+            before = next((s for s in reversed(second[:index]) if s in order), None)
+            order.insert(order.index(before) + 1 if before else 0, name)
+    return tuple(order)
+
+
+def _shown(value: Any) -> str:
+    """A setting's value, if it cannot be a secret: a number, a flag or a plain short word."""
+    if value is None or isinstance(value, bool | int | float):
+        return str(value)
+    if isinstance(value, str) and re.fullmatch(r"[A-Za-z-]{1,16}", value):
+        return value
+    return "(hidden)"
+
+
+def _describe(part: Part, good: Any, bad: Any) -> str:
+    kind, _ = part
+    if good is None or bad is None:
+        verb = "added" if good is None else "removed"
+        shown = good if bad is None else bad
+        return f"{verb}: {shown}" if kind in ("model", "version") else verb
+    if kind in ("model", "version"):
+        return f"{good} → {bad}"
+    if kind == "agent":
+        return f"{next(iter(good.values()))} → {next(iter(bad.values()))}"
+    if kind == "setting":
+        return f"{_shown(good)} → {_shown(bad)}"
+    if kind == "MCP server":
+        fields = sorted(k for k in {*good, *bad} if good.get(k) != bad.get(k))
+        return "changed: " + ", ".join(fields)
+    if kind == "prompt section":
+        return f"reworded, {len(good.split())} → {len(bad.split())} words"
+    return "changed"
+
+
+def compare(good: Config, bad: Config) -> tuple[Change, ...]:
+    """Every difference, as a change that can be switched on by itself."""
+    differing = [
+        part
+        for part in dict.fromkeys([*good.parts, *bad.parts])
+        if good.parts.get(part) != bad.parts.get(part)
+    ]
+    changes = []
+    if ("agent", "") in differing:
+        # A version number or a setting only means something to the agent it was written for.
+        moves = [p for p in differing if p[0] in ("agent", "version", "setting")]
+        differing = [p for p in differing if p not in moves]
+        detail = _describe(("agent", ""), good.parts["agent", ""], bad.parts["agent", ""])
+        if len(moves) > 1:
+            detail += f", with its {len(moves) - 1} version and settings"
+        changes.append(Change("agent", detail, tuple(moves)))
+    for part in differing:
+        label = part[0] + (f' "{part[1]}"' if part[1] else "")
+        detail = _describe(part, good.parts.get(part), bad.parts.get(part))
+        changes.append(Change(label, detail, (part,)))
+    shared = [s for s in good.sections if s in bad.sections]
+    if shared != [s for s in bad.sections if s in good.sections]:
+        changes.append(Change("prompt section order", "moved", (("section order", ""),)))
+    if not changes:
+        raise ConfigError("the two configs are the same")
+    if len(changes) > MAX_CHANGES:
+        raise ConfigError(
+            f"{len(changes)} changes, and the most this can separate is {MAX_CHANGES}. "
+            "Copy the ones you trust into both configs."
+        )
+    return tuple(changes)
+
+
+# --- Mixing ----------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Mix:
+    """A config that can be run: some changes from the bad side, the rest from the good."""
+
+    agent: str | None
+    import_path: str | None
+    version: str | None
+    model: str | None
+    prompt: str
+    skills: tuple[Skill, ...]
+    mcp_servers: tuple[dict[str, Any], ...]
+    settings: dict[str, Any]
+    env: dict[str, str]
+
+    def fingerprint(self) -> str:
+        """Same fingerprint, same config. Uses skill contents, not where the folder is."""
+        content = {**self.__dict__, "skills": sorted((s.path.name, s.content) for s in self.skills)}
+        return hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
+
+    def prompt_template(self) -> str:
+        """The prompt as a Harbor template: the text as written, then the task's instruction."""
+        if not self.prompt.strip():
+            return INSTRUCTION
+        pieces = self.prompt.split(INSTRUCTION)
+        if len(pieces) == 1:
+            pieces.append("")
+            pieces[0] = pieces[0].rstrip() + "\n\n"
+        return INSTRUCTION.join(f"{{% raw %}}{p}{{% endraw %}}" if p else "" for p in pieces)
+
+
+def mix(good: Config, bad: Config, changes: tuple[Change, ...], config: int) -> Mix:
+    """Bit i of `config` takes change i from the bad side."""
+    if not 0 <= config < 2 ** len(changes):
+        raise ValueError(f"config {config} does not fit {len(changes)} changes")
+    parts = dict(good.parts)
+    reordered = False
+    for index, change in enumerate(changes):
+        if not config >> index & 1:
+            continue
+        for part in change.parts:
+            reordered |= part[0] == "section order"
+            if part in bad.parts:
+                parts[part] = bad.parts[part]
+            else:
+                parts.pop(part, None)
+    first, second = (bad, good) if reordered else (good, bad)
+    order = _merged_order(first.sections, second.sections)
+
+    def named(kind: str) -> Iterable[tuple[str, Any]]:
+        return ((name, value) for (k, name), value in parts.items() if k == kind)
+
+    bodies = [parts["prompt section", s] for s in order if ("prompt section", s) in parts]
+    return Mix(
+        agent=parts["agent", ""].get("agent"),
+        import_path=parts["agent", ""].get("import_path"),
+        version=parts.get(("version", "")),
+        model=parts.get(("model", "")),
+        prompt="".join(b if b.endswith("\n") else b + "\n" for b in bodies),
+        skills=tuple(value for _, value in named("skill")),
+        mcp_servers=tuple(value for _, value in named("MCP server")),
+        settings=dict(named("setting")),
+        env=dict(named("environment variable")),
+    )

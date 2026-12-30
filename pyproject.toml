@@ -5,10 +5,22 @@ description = "Find which change made your coding agent worse, by running mixed 
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 license = "Apache-2.0"
-dependencies = ["numpy>=2.0"]
+dependencies = [
+    "harbor==0.32.0",
+    "numpy>=2.0",
+    "pyyaml>=6.0.2",
+]
+
+[project.scripts]
+blamebox = "blamebox.cli:main"
 
 [dependency-groups]
-dev = ["mypy>=1.13", "pytest>=8.3", "ruff>=0.8"]
+dev = [
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "ruff>=0.8",
+    "types-pyyaml>=6.0.12.20261229",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -20,7 +32,7 @@ packages = ["src/blamebox"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-exclude = ["prototype", "reference"]
+exclude = ["prototype", "reference", "bench/tasks"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "PT", "C4"]
@@ -28,8 +40,14 @@ select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "PT", "C4"]
 [tool.mypy]
 strict = true
 files = ["src", "tests", "bench"]
+exclude = ["bench/tasks"]
+
+[[tool.mypy.overrides]]
+module = ["harbor.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = "-q"
+addopts = "-q -m 'not docker'"
+markers = ["docker: runs real trials, a few minutes (uv run pytest -m docker)"]
