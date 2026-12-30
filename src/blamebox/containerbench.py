@@ -169,23 +169,33 @@ def play_without_docker(job: tuple[Path, int]) -> list[dict[str, Any]]:
     return rows
 
 
-def rehearse(path: Path, seeds: int) -> None:
-    """The same benchmark without containers, on seeds the real one does not use."""
+def rehearse(path: Path, seeds: int) -> list[dict[str, Any]]:
+    """The same benchmark without containers, on many seeds the real one does not use."""
     plan = read_plan(path)
     tally: dict[tuple[str, str], Counter[str]] = defaultdict(Counter)
-    with ProcessPoolExecutor(max(1, (os.cpu_count() or 2) * 2 // 3)) as pool:
-        jobs = [(path, plan.rehearse_from + i) for i in range(seeds)]
-        for row in (
-            row for rows in pool.map(play_without_docker, jobs, chunksize=2) for row in rows
-        ):
-            tally[row["case"], row["method"]].update({row["grade"]: 1, "trials": row["trials"]})
-    for (case, method), counts in tally.items():
-        trials = counts.pop("trials") / seeds
-        wrong = sum(n for g, n in counts.items() if g not in ("right", "undecided"))
+    trials: Counter[tuple[str, str]] = Counter()
+    jobs = [(path, plan.rehearse_from + i) for i in range(seeds)]
+    with ProcessPoolExecutor(max(1, (os.cpu_count() or 2) // 2)) as pool:
+        for rows in pool.map(play_without_docker, jobs, chunksize=2):
+            for row in rows:
+                tally[row["case"], row["method"]][row["grade"]] += 1
+                trials[row["case"], row["method"]] += row["trials"]
+    table: list[dict[str, Any]] = [
+        {"case": case, "method": method, "trials": trials[case, method] / seeds, **counts}
+        for (case, method), counts in tally.items()
+    ]
+    for row in table:
+        wrong = seeds - row.get("right", 0) - row.get("undecided", 0)
         print(
-            f"{case:34} {method:26} right {100 * counts['right'] / seeds:5.1f}%  "
-            f"mistakes {100 * wrong / seeds:5.1f}%  {trials:5.1f} of {plan.max_trials} trials"
+            f"{row['case']:34} {row['method']:26} right {100 * row.get('right', 0) / seeds:5.1f}%  "
+            f"mistakes {100 * wrong / seeds:5.1f}%  {row['trials']:5.1f} trials"
         )
+    return table
+
+
+def save(path: Path, content: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(content, indent=1) + "\n")
 
 
 def main() -> None:
@@ -198,7 +208,12 @@ def main() -> None:
     parser.add_argument("--rehearse", type=int, metavar="SEEDS", help="no Docker, other seeds")
     args = parser.parse_args()
     if args.rehearse:
-        return rehearse(args.plan, args.rehearse)
+        command = f"uv run python -m blamebox.containerbench {args.plan} --rehearse {args.rehearse}"
+        source = provenance(command, args.plan)
+        table = rehearse(args.plan, args.rehearse)
+        if args.save:
+            save(args.save, {**source, "seeds": args.rehearse, "rows": table})
+        return
     if not args.out:
         parser.error("--out is needed")
     plan = read_plan(args.plan)
@@ -242,8 +257,7 @@ def main() -> None:
             "mismatches": mismatches,
             "rows": rows,
         }
-        args.save.parent.mkdir(parents=True, exist_ok=True)
-        args.save.write_text(json.dumps(content, indent=1) + "\n")
+        save(args.save, content)
     if mismatches:
         raise SystemExit(1)
 
