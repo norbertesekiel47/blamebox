@@ -1,0 +1,65 @@
+# made by 100x verify mutate
+# command: uv run pytest -q tests/test_engine.py -k 'trial_cap or dollars'
+# defect: src/blamebox/engine.py:336 edit: launches a full batch when fewer trials are left
+# exit: 1
+# digest: b86a01b3760a8748
+FAIL  engine-cap. a planted defect made the check fail at src/blamebox/engine.py:336: edit: launches a full batch when fewer trials are left (exit 1)
+FFFF.                                                                    [100%]
+=================================== FAILURES ===================================
+__________________ test_never_launches_past_the_trial_cap[1] ___________________
+
+cap = 1
+
+    @pytest.mark.parametrize("cap", [1, 7, 30, 61])
+    def test_never_launches_past_the_trial_cap(cap: int) -> None:
+        settings = Settings(changes=8, tasks=6, max_trials=cap)
+        outcome, _, history = search(settings, NO_REGRESSION, pass_rates=(0.5, 0.5))
+>       assert len(history) <= cap
+E       assert 4 <= 1
+E        +  where 4 = len([Trial(config=0, task=0, passed=False, cost=1.0), Trial(config=255, task=0, passed=False, cost=1.0), Trial(config=0, task=1, passed=False, cost=1.0), Trial(config=255, task=1, passed=True, cost=1.0)])
+
+tests/test_engine.py:211: AssertionError
+__________________ test_never_launches_past_the_trial_cap[7] ___________________
+
+cap = 7
+
+    @pytest.mark.parametrize("cap", [1, 7, 30, 61])
+    def test_never_launches_past_the_trial_cap(cap: int) -> None:
+        settings = Settings(changes=8, tasks=6, max_trials=cap)
+        outcome, _, history = search(settings, NO_REGRESSION, pass_rates=(0.5, 0.5))
+>       assert len(history) <= cap
+E       assert 8 <= 7
+E        +  where 8 = len([Trial(config=0, task=0, passed=False, cost=1.0), Trial(config=255, task=0, passed=False, cost=1.0), Trial(config=0, t...True, cost=1.0), Trial(config=0, task=2, passed=True, cost=1.0), Trial(config=255, task=2, passed=True, cost=1.0), ...])
+
+tests/test_engine.py:211: AssertionError
+__________________ test_never_launches_past_the_trial_cap[30] __________________
+
+cap = 30
+
+    @pytest.mark.parametrize("cap", [1, 7, 30, 61])
+    def test_never_launches_past_the_trial_cap(cap: int) -> None:
+        settings = Settings(changes=8, tasks=6, max_trials=cap)
+        outcome, _, history = search(settings, NO_REGRESSION, pass_rates=(0.5, 0.5))
+>       assert len(history) <= cap
+E       assert 32 <= 30
+E        +  where 32 = len([Trial(config=0, task=0, passed=False, cost=1.0), Trial(config=255, task=0, passed=False, cost=1.0), Trial(config=0, t...True, cost=1.0), Trial(config=0, task=2, passed=True, cost=1.0), Trial(config=255, task=2, passed=True, cost=1.0), ...])
+
+tests/test_engine.py:211: AssertionError
+__________________ test_never_launches_past_the_trial_cap[61] __________________
+
+cap = 61
+
+    @pytest.mark.parametrize("cap", [1, 7, 30, 61])
+    def test_never_launches_past_the_trial_cap(cap: int) -> None:
+        settings = Settings(changes=8, tasks=6, max_trials=cap)
+        outcome, _, history = search(settings, NO_REGRESSION, pass_rates=(0.5, 0.5))
+>       assert len(history) <= cap
+E       assert 64 <= 61
+E        +  where 64 = len([Trial(config=0, task=0, passed=False, cost=1.0), Trial(config=255, task=0, passed=False, cost=1.0), Trial(config=0, t...True, cost=1.0), Trial(config=0, task=2, passed=True, cost=1.0), Trial(config=255, task=2, passed=True, cost=1.0), ...])
+
+tests/test_engine.py:211: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_engine.py::test_never_launches_past_the_trial_cap[1] - asse...
+FAILED tests/test_engine.py::test_never_launches_past_the_trial_cap[7] - asse...
+FAILED tests/test_engine.py::test_never_launches_past_the_trial_cap[30] - ass...
+FAILED tests/test_engine.py::test_never_launches_past_the_trial_cap[61] - ass...

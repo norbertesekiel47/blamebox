@@ -10,3 +10,5 @@ __pycache__/
 .ruff_cache/
 .mypy_cache/
 .DS_Store
+# Per-world detail of a benchmark run, 24 MB. The command in the matching .json recreates it.
+bench/results/*.worlds.jsonl

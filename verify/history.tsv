@@ -1,0 +1,19 @@
+ts	id	event	commit	hash	note	result
+2026-12-30T07:32:40Z	engine-sums	add	df70ec0	954d57ce4f309c01	Probabilities sum to 1 and equal those of an independent slow version written from the definitions	unchecked
+2026-12-30T07:32:40Z	engine-crashes	add	df70ec0	954d57ce4f309c01	Crashed trials never move a probability	unchecked
+2026-12-30T07:32:40Z	engine-order	add	df70ec0	954d57ce4f309c01	The next step depends only on the set of results and the seed, not on arrival order	unchecked
+2026-12-30T07:32:40Z	engine-names	add	df70ec0	954d57ce4f309c01	Renaming the changes renames the answer and nothing else	unchecked
+2026-12-30T07:32:40Z	engine-accuse	add	df70ec0	954d57ce4f309c01	A change is named only at 97% certainty and with results 20 times likelier than under no regression	unchecked
+2026-12-30T07:32:41Z	engine-cap	add	df70ec0	954d57ce4f309c01	Every search stops within its trial cap, assuming each launched trial returns a result or a crash	unchecked
+2026-12-30T07:34:05Z	engine-sums	run	f80bc32	954d57ce4f309c01	exit 0, 1.2 s	holds
+2026-12-30T07:34:06Z	engine-crashes	run	f80bc32	954d57ce4f309c01	exit 0, 0.4 s	holds
+2026-12-30T07:34:06Z	engine-order	run	f80bc32	954d57ce4f309c01	exit 0, 0.7 s	holds
+2026-12-30T07:34:07Z	engine-names	run	f80bc32	954d57ce4f309c01	exit 0, 0.3 s	holds
+2026-12-30T07:34:07Z	engine-accuse	run	f80bc32	954d57ce4f309c01	exit 0, 0.3 s	holds
+2026-12-30T07:34:08Z	engine-cap	run	f80bc32	954d57ce4f309c01	exit 0, 0.4 s	holds
+2026-12-30T07:34:12Z	engine-crashes	mutate	f80bc32	954d57ce4f309c01	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/engine-crashes.txt	killed 1 of 1
+2026-12-30T07:34:12Z	engine-names	mutate	f80bc32	954d57ce4f309c01	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/engine-names.txt	killed 1 of 1
+2026-12-30T07:34:13Z	engine-accuse	mutate	f80bc32	954d57ce4f309c01	killed 3, survived 0, invalid 0. 3 planted. Report in verify/mutation/engine-accuse.txt	killed 3 of 3
+2026-12-30T07:34:13Z	engine-order	mutate	f80bc32	954d57ce4f309c01	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/engine-order.txt	killed 1 of 1
+2026-12-30T07:34:13Z	engine-cap	mutate	f80bc32	954d57ce4f309c01	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/engine-cap.txt	killed 2 of 2
+2026-12-30T07:34:17Z	engine-sums	mutate	f80bc32	954d57ce4f309c01	killed 7, survived 0, invalid 0. 7 planted. Report in verify/mutation/engine-sums.txt	killed 7 of 7

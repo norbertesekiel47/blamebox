@@ -1,0 +1,21 @@
+# made by 100x verify mutate
+# command: uv run pytest -q tests/test_engine.py -k 'names_nothing or luck or too_big'
+# defect: src/blamebox/engine.py:242 edit: accuses on a likely culprit even when luck explains it
+# exit: 1
+# digest: c13059accbfd656a
+FAIL  engine-accuse. a planted defect made the check fail at src/blamebox/engine.py:242: edit: accuses on a likely culprit even when luck explains it (exit 1)
+.F.                                                                      [100%]
+=================================== FAILURES ===================================
+___________ test_a_likely_culprit_is_not_named_when_luck_explains_it ___________
+
+    def test_a_likely_culprit_is_not_named_when_luck_explains_it() -> None:
+        s = Settings(changes=4, tasks=2, max_trials=100)
+>       assert decide([], _belief(s, one(1), 0.98, 19), s) is None
+E       AssertionError: assert Verdict(outcome=<Outcome.NAMED: 'named'>, explanation=Explanation(kind=<Kind.ONE: 'one'>, changes=(1,)), probability=0.98, reason='sure') is None
+E        +  where Verdict(outcome=<Outcome.NAMED: 'named'>, explanation=Explanation(kind=<Kind.ONE: 'one'>, changes=(1,)), probability=0.98, reason='sure') = decide([], Belief(probability=array([0.00117647, 0.00117647, 0.98      , 0.00117647, 0.00117647,\n       0.00117647, 0.00117647, 0... 0.00117647, 0.00117647, 0.00117647]), row_probability=array([], dtype=float64), pass_rate={}, evidence_over_chance=19), Settings(changes=4, tasks=2, max_trials=100, max_dollars=inf, parallel=4, seed=0, sure=0.97, evidence_over_chance=20.0...ulty_centre=1.2, difficulty_spread=2.0, drops=(0.0, 0.7, 1.5, 2.5, 4.0), typical_drops=(1.0, 2.0, 3.0), untouched=0.15))
+E        +    where Belief(probability=array([0.00117647, 0.00117647, 0.98      , 0.00117647, 0.00117647,\n       0.00117647, 0.00117647, 0... 0.00117647, 0.00117647, 0.00117647]), row_probability=array([], dtype=float64), pass_rate={}, evidence_over_chance=19) = _belief(Settings(changes=4, tasks=2, max_trials=100, max_dollars=inf, parallel=4, seed=0, sure=0.97, evidence_over_chance=20.0...ulty_centre=1.2, difficulty_spread=2.0, drops=(0.0, 0.7, 1.5, 2.5, 4.0), typical_drops=(1.0, 2.0, 3.0), untouched=0.15), Explanation(kind=<Kind.ONE: 'one'>, changes=(1,)), 0.98, 19)
+E        +      where Explanation(kind=<Kind.ONE: 'one'>, changes=(1,)) = one(1)
+
+tests/test_engine.py:197: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_engine.py::test_a_likely_culprit_is_not_named_when_luck_explains_it

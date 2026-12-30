@@ -1,0 +1,30 @@
+# made by 100x verify mutate
+# command: uv run pytest -q tests/test_engine.py -k 'order_results or ties'
+# defect: src/blamebox/engine.py:342 edit: breaks ties with a global random state
+# exit: 1
+# digest: 05313a2248918938
+FAIL  engine-order. a planted defect made the check fail at src/blamebox/engine.py:342: edit: breaks ties with a global random state (exit 1)
+............F                                                            [100%]
+=================================== FAILURES ===================================
+______________ test_ties_are_broken_by_the_seed_and_nothing_else _______________
+
+    def test_ties_are_broken_by_the_seed_and_nothing_else() -> None:
+        """Good always passed and bad always failed, so all eight changes look equally guilty."""
+        settings = Settings(changes=8, tasks=6, max_trials=200)
+        history = [Trial(c, t, c == 0) for t in range(6) for c in (0, 255)]
+        steps = [next_step(history, replace(settings, seed=seed)) for seed in (1, 1, 2, 3, 4)]
+>       assert steps[0] == steps[1]
+E       AssertionError: assert Step(launch=(... verdict=None) == Step(launch=(... verdict=None)
+E         
+E         Omitting 1 identical items, use -vv to show
+E         Differing attributes:
+E         ['launch']
+E         
+E         Drill down into differing attribute launch:
+E           launch: ((163, 3), (232, 1), (212, 4), (60, 2)) != ((89, 5), (114, 1), (53, 2), (209, 0))
+E           At index 0 diff: (163, 3) != (89, 5)
+E           Use -v to get more diff
+
+tests/test_engine.py:140: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_engine.py::test_ties_are_broken_by_the_seed_and_nothing_else
