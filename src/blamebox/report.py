@@ -232,13 +232,14 @@ def _confirmation(run: Run, mixes: Mixes) -> str:
     c = run.verdict and run.verdict["confirmation"]
     if not run.verdict or not c:
         return ""
-    summary = run.verdict["confirmation_summary"]
+    short, _, meaning = run.verdict["confirmation_summary"].partition(": ")
+    more = f" {escape(meaning[:1].upper() + meaning[1:])}." if meaning else ""
     bad, guilty = 2 ** len(run.labels) - 1, sum(1 << c for c in run.culprits)
     return f"""
 <section>
-  <h2>{escape(summary[:1].upper() + summary[1:])}, on trials the search never saw</h2>
+  <h2>{escape(short.capitalize())}, on trials the search never saw</h2>
   <p class=lead>The search picks whatever looks worst, so its own trials overstate the drop.
-  These {run.fresh} were run afterwards, to check it.</p>
+  These {run.fresh} were run afterwards, to check it.{more}</p>
   <div class=duels>
     {_comparison(run, mixes, c["adding"], 0, guilty)}
     {_comparison(run, mixes, c["removing"], bad ^ guilty, bad)}

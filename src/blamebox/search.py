@@ -113,15 +113,15 @@ class Confirmation:
             return "confirmed"
         if self.adding.holds:
             return (
-                "partly confirmed: it breaks the good config, but removing it does not repair "
-                "the bad one, so something else may be wrong too"
+                "partly confirmed: it breaks the good config, but removing it did not clearly "
+                "repair the bad one. Something else may be wrong too, or it takes more trials"
             )
         if self.removing.holds:
             return (
-                "partly confirmed: removing it repairs the bad config, but adding it does not "
-                "break the good one, so it may need another change to do harm"
+                "partly confirmed: removing it repairs the bad config, but adding it did not "
+                "clearly break the good one. It may need another change, or it takes more trials"
             )
-        return "not confirmed"
+        return "not confirmed: neither comparison shows a clear drop"
 
 
 def confirmation_arms(explanation: Explanation, changes: int) -> tuple[int, int, int, int]:

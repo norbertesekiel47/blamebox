@@ -8,7 +8,7 @@ import pytest
 from blamebox.engine import Outcome, Verdict
 from blamebox.explanations import NO_REGRESSION, Explanation, either, one, together
 from blamebox.methods import make
-from blamebox.simbench import cap, goals, grade, load, net, play, summarise
+from blamebox.simbench import cap, check_name, goals, grade, load, net, play, summarise
 from blamebox.worlds import CAUSES, Case, OutOfBudget, SimulatedWorld, build
 
 PLAN = load(Path("bench/simulated.toml"))
@@ -133,3 +133,16 @@ def test_the_plan_covers_every_kind_of_cause_and_keeps_the_seeds_apart() -> None
     assert {c.cause for c in PLAN.cases} == set(CAUSES)
     development = load(Path("bench/simulated.toml"), "development")
     assert development.first_seed + development.worlds <= PLAN.first_seed
+
+
+def test_confirming_backs_a_right_name_and_catches_a_wrong_one() -> None:
+    """The cause is a pair that only does harm together. Half of it is no culprit."""
+    for seed in range(5):
+        world = build(Case("t", "together", drop=8, uneven=0), seed, 10)
+        assert world.truth is not None
+        a, b = world.truth.changes
+        assert check_name(world, named(world.truth)) == "confirmed"
+        assert check_name(world, named(one(a))) == "partly confirmed"
+        innocent = next(c for c in range(world.changes) if c not in (a, b))
+        assert check_name(world, named(one(innocent))) == "not confirmed"
+        assert check_name(world, NOTHING) == ""

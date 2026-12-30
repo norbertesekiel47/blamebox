@@ -3,6 +3,11 @@
 # Committed before the held-out seeds were run. Everything below was tuned on development seeds
 # only: the simpler methods by bench/tune.py on seeds 0 to 39, Blamebox by hand on 0 to 99.
 #
+# This is the second held-out run. The first, on seeds from 1,000,000, was at commit f80bc32. After
+# seeing it, two things changed in Blamebox: "no regression" now takes 90% certainty instead of
+# 97% (chosen on development seeds 0 to 39), and crashes are searched for a cause. So it got new
+# seeds. Cases, budgets, metrics and the simpler methods are the same.
+#
 # Reported per case and budget by blamebox.simbench:
 #   right      the verdict is exactly the planted cause. Naming half of a pair is not right.
 #              For causes of three changes the right verdict is to decline.
@@ -13,6 +18,10 @@
 #
 # Headline: right minus mistakes (wrong + cleared), over all supported cases together, paired by
 # world, with a 95% interval. Declining scores 0. Right and mistakes are also shown apart.
+#
+# Also reported: every culprit Blamebox names is then confirmed the way the tool does it, with new
+# trials (4 configs, 3 times on each task). How often does that back a right name, and how often
+# does it catch a wrong one? Those trials are not in the averages above.
 #
 # Promises, checked for Blamebox in every supported case at every budget:
 #   at most 5% falsely accused where nothing regressed
@@ -27,7 +36,7 @@ first = 0
 worlds = 100
 
 [seeds.held-out]
-first = 1_000_000
+first = 2_000_000
 worlds = 200
 
 [method.blamebox]

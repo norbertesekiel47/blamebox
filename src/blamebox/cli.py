@@ -236,7 +236,7 @@ async def run(study: Study, out: Path) -> Verdict:
         budget.max_trials, budget.max_dollars = study.max_trials, study.max_dollars
         print(f"\nConfirming with {study.confirm_trials} fresh trials")
         confirmation = await confirm(runner, verdict.explanation, settings, study.confirm_repeats)
-        print(f"{confirmation.summary.capitalize()}.")
+        print(f"{confirmation.summary[:1].upper()}{confirmation.summary[1:]}.")
         for c in (confirmation.adding, confirmation.removing):
             drop, low, high = (100 * x for x in c.drop)
             print(f"  {c.question}: {drop:.0f} points lower [{low:.0f}, {high:.0f}]")

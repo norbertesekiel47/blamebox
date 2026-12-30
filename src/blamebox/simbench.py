@@ -16,7 +16,7 @@ import time
 import tomllib
 from collections import defaultdict
 from collections.abc import Iterable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from functools import partial
 from multiprocessing import get_context
 from pathlib import Path
@@ -25,7 +25,7 @@ from typing import Any
 from blamebox.engine import Outcome, Verdict
 from blamebox.explanations import NO_REGRESSION, Explanation
 from blamebox.stats import paired_difference, wilson
-from blamebox.worlds import Case, build
+from blamebox.worlds import Case, World, build
 
 
 @dataclass(frozen=True)
@@ -70,6 +70,11 @@ class Score:
     grade: str
     trials: int
     dollars: float
+    check: str = ""
+    """What confirming said about the culprit Blamebox named: confirmed, partly or not confirmed."""
+
+
+CHECK_REPEATS = 3
 
 
 def cap(case: Case, rounds: int) -> int:
@@ -98,6 +103,19 @@ def grade(verdict: Verdict, truth: Explanation | None) -> str:
     return "half" if truth and named < set(truth.changes) else "wrong"
 
 
+def check_name(world: World, verdict: Verdict) -> str:
+    """Confirm a named culprit the way the tool does, with new trials from the same world."""
+    from blamebox.search import compare_arms, confirmation_arms, confirmation_size
+
+    if verdict.outcome is not Outcome.NAMED or not verdict.explanation:
+        return ""
+    arms, start = confirmation_arms(verdict.explanation, world.changes), len(world.history)
+    world.max_trials = start + confirmation_size(world.tasks, CHECK_REPEATS)
+    world.run_all([(c, t) for _ in range(CHECK_REPEATS) for t in range(world.tasks) for c in arms])
+    found = compare_arms(world.history[start:], verdict.explanation, world.changes)
+    return found.summary.partition(":")[0]
+
+
 def play(job: tuple[Case, int], plan: Plan) -> list[Score]:
     """Every method and budget on one world."""
     from blamebox.methods import best_guess, make, settings_for
@@ -115,10 +133,14 @@ def play(job: tuple[Case, int], plan: Plan) -> list[Score]:
     # also holds the runs at the smaller ones. A test checks this.
     world = build(case, seed, cap(case, max(plan.rounds)))
     final = make("blamebox", plan.options("blamebox", 0))(world, seed)
+    searched = list(world.history)
+    check = check_name(world, final)
     for rounds in plan.rounds:
-        used = world.history[: cap(case, rounds)]
-        finished = len(world.history) <= cap(case, rounds) and final.reason != UNFINISHED.reason
+        used = searched[: cap(case, rounds)]
+        finished = len(searched) <= cap(case, rounds) and final.reason != UNFINISHED.reason
         add("blamebox", rounds, final if finished else UNFINISHED, world.truth)
+        if finished:
+            scores[-1] = replace(scores[-1], check=check)
         guess = final if finished else best_guess(used, settings_for(world, seed))
         add("blamebox, best guess", rounds, guess, world.truth)
 
@@ -249,6 +271,16 @@ def headline(scores: list[Score], plan: Plan) -> list[dict[str, Any]]:
     return out
 
 
+def checks(scores: Iterable[Score], plan: Plan) -> dict[str, dict[str, int]]:
+    """How often confirming backed a right name, and how often it caught a wrong one."""
+    out: dict[str, dict[str, int]] = {}
+    for s in scores:
+        if s.method == "blamebox" and s.rounds == max(plan.rounds) and s.check:
+            row = out.setdefault("right" if s.grade == "right" else "wrong", {})
+            row[s.check] = row.get(s.check, 0) + 1
+    return out
+
+
 def goals(rows: list[dict[str, Any]], plan: Plan, method: str = "blamebox") -> list[dict[str, Any]]:
     """The two promises, checked in every case where they apply."""
     causes = {c.name: c.cause for c in plan.cases}
@@ -333,6 +365,9 @@ def main() -> None:
     for g in goals(rows, plan):
         mark = "met   " if g["met"] else "MISSED"
         print(f"  {mark} {g['rounds']}x {g['case']:32} {g['promise']}: {g['hits']} of {g['of']}")
+    print("\nConfirming with new trials, at the largest budget")
+    for name, said in checks(scores, plan).items():
+        print(f"  {name} names: " + ", ".join(f"{n} {what}" for what, n in sorted(said.items())))
     seconds = round(time.time() - started, 1)
     print(f"\n{len(scores)} runs in {seconds} s")
     if args.out:
@@ -343,6 +378,7 @@ def main() -> None:
             "seconds": seconds,
             "headline": headline(scores, plan),
             "goals": goals(rows, plan),
+            "checks": checks(scores, plan),
             "rows": rows,
         }
         args.out.write_text(json.dumps(payload, indent=1) + "\n")

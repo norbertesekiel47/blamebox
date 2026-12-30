@@ -240,7 +240,7 @@ def test_no_drop_is_not_confirmed() -> None:
     trials = [
         Trial(c, 0, i < n) for c, n in ((0, 20), (1, 18), (15, 18), (14, 20)) for i in range(30)
     ]
-    assert compare_arms(trials, one(0), 4).summary == "not confirmed"
+    assert compare_arms(trials, one(0), 4).summary.startswith("not confirmed")
 
 
 # --- Reading Harbor's results -------------------------------------------------------------------
