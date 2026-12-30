@@ -290,7 +290,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         print(f"\nReport: {write_report(args.out)}")
         return 0
-    except (ConfigError, FileNotFoundError) as error:
+    except (ConfigError, OSError) as error:
         print(f"blamebox: {error}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:

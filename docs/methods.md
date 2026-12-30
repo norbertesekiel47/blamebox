@@ -67,8 +67,8 @@ After that, every possible trial gets a value:
 
 > how much it should teach about the cause × how likely that mix is to run at all ÷ what it should cost
 
-**How much it should teach** is the difference between two kinds of doubt: how unsure we are of the
-result now, minus how unsure we would be if someone told us the cause. A trial where every explanation
+**How much it should teach** is the difference between two kinds of doubt. Take how unsure we are of
+the result now. Subtract how unsure we would be if someone told us the cause. A trial where every explanation
 predicts "pass" teaches nothing. Nor does a task that is a coin flip whatever the cause: we are unsure
 now, and would stay unsure. The best trials are those where the likely explanations disagree. This is
 called mutual information, and maximising it is close to asking the best yes-or-no question.
@@ -82,8 +82,8 @@ The best mix is picked for each task, and the best four tasks run side by side.
 
 A culprit is named when both are true:
 
-1. its probability is at least 97%;
-2. the results are at least 20 times likelier if something regressed than if nothing did.
+1. Its probability is at least 97%.
+2. The results are at least 20 times likelier if something regressed than if nothing did.
 
 The second rule is separate because the first can be met by elimination. If nothing much fits, bad
 luck may still leave one explanation ahead.
@@ -95,8 +95,8 @@ answer is "can't tell", with the best lead shown and marked as a lead.
 ## When the agent does not start
 
 A crash says nothing about pass rates, so crashed trials never move the probabilities above. That
-leaves a hole: a change that stops the agent from starting gives no results at all, and the search
-kept paying for the mix that never ran.
+leaves a hole. A change that stops the agent from starting gives no results at all, so the search
+would keep paying for the mix that never runs.
 
 So once three trials have crashed, Blamebox asks a second question with the same maths, putting "it
 ran" in place of "it passed". While that question is open, it picks the trials. It can end with "with
@@ -117,8 +117,8 @@ So the size of the drop comes only from new trials, never used in the search:
 
 Each comparison gets a 95% interval (Newcombe's, which stays sensible with 12 trials and with pass
 rates of 0% or 100%). Confirmed means that both intervals are above zero. Only one means partly
-confirmed, and the report says which half is missing. The two halves answer different questions: if
-adding it breaks the good config but removing it does not repair the bad one, something else is
+confirmed, and the report says which half is missing. The two halves answer different questions. Say
+adding it breaks the good config, but removing it does not repair the bad one. Then something else is
 probably wrong too.
 
 ## Money and crashes

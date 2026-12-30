@@ -1,0 +1,177 @@
+{
+ "command": "uv run python -m blamebox.containerbench bench/container.toml --rehearse 200",
+ "commit": "feca80a4d12ec49f1af2b3f4d9c3752fc1c3b768",
+ "uncommitted_changes": false,
+ "plan_sha256": "b248ece2f918e37c55479de39bc7fcac182a7a8d40439cde0cf1705f205c73df",
+ "machine": "macOS-27.2-arm64-arm-64bit",
+ "seeds": 200,
+ "rows": [
+  {
+   "case": "one, a skill",
+   "method": "blamebox",
+   "trials": 33.1,
+   "right": 200
+  },
+  {
+   "case": "one, a skill",
+   "method": "leave-one-out + Fisher",
+   "trials": 96.0,
+   "right": 196,
+   "undecided": 2,
+   "wrong": 2
+  },
+  {
+   "case": "one, a skill",
+   "method": "add-one-in + Fisher",
+   "trials": 96.0,
+   "right": 195,
+   "undecided": 4,
+   "wrong": 1
+  },
+  {
+   "case": "one, a skill",
+   "method": "delta debugging + recheck",
+   "trials": 55.08,
+   "right": 196,
+   "wrong": 4
+  },
+  {
+   "case": "one, an MCP server",
+   "method": "blamebox",
+   "trials": 32.38,
+   "right": 200
+  },
+  {
+   "case": "one, an MCP server",
+   "method": "leave-one-out + Fisher",
+   "trials": 96.0,
+   "right": 195,
+   "undecided": 4,
+   "wrong": 1
+  },
+  {
+   "case": "one, an MCP server",
+   "method": "add-one-in + Fisher",
+   "trials": 96.0,
+   "right": 199,
+   "wrong": 1
+  },
+  {
+   "case": "one, an MCP server",
+   "method": "delta debugging + recheck",
+   "trials": 54.9,
+   "right": 199,
+   "wrong": 1
+  },
+  {
+   "case": "both together, model and prompt",
+   "method": "blamebox",
+   "trials": 44.22,
+   "right": 200
+  },
+  {
+   "case": "both together, model and prompt",
+   "method": "leave-one-out + Fisher",
+   "trials": 96.0,
+   "right": 191,
+   "half": 5,
+   "undecided": 4
+  },
+  {
+   "case": "both together, model and prompt",
+   "method": "add-one-in + Fisher",
+   "trials": 96.0,
+   "undecided": 199,
+   "wrong": 1
+  },
+  {
+   "case": "both together, model and prompt",
+   "method": "delta debugging + recheck",
+   "trials": 81.36,
+   "right": 92,
+   "undecided": 108
+  },
+  {
+   "case": "either alone, version or setting",
+   "method": "blamebox",
+   "trials": 60.14,
+   "right": 198,
+   "undecided": 2
+  },
+  {
+   "case": "either alone, version or setting",
+   "method": "leave-one-out + Fisher",
+   "trials": 96.0,
+   "undecided": 197,
+   "wrong": 3
+  },
+  {
+   "case": "either alone, version or setting",
+   "method": "add-one-in + Fisher",
+   "trials": 96.0,
+   "right": 198,
+   "half": 2
+  },
+  {
+   "case": "either alone, version or setting",
+   "method": "delta debugging + recheck",
+   "trials": 73.56,
+   "right": 193,
+   "wrong": 3,
+   "half": 1,
+   "undecided": 3
+  },
+  {
+   "case": "nothing regressed",
+   "method": "blamebox",
+   "trials": 76.08,
+   "right": 93,
+   "undecided": 107
+  },
+  {
+   "case": "nothing regressed",
+   "method": "leave-one-out + Fisher",
+   "trials": 96.0,
+   "right": 198,
+   "undecided": 2
+  },
+  {
+   "case": "nothing regressed",
+   "method": "add-one-in + Fisher",
+   "trials": 96.0,
+   "right": 198,
+   "undecided": 2
+  },
+  {
+   "case": "nothing regressed",
+   "method": "delta debugging + recheck",
+   "trials": 24.72,
+   "right": 198,
+   "undecided": 2
+  },
+  {
+   "case": "does not start, version",
+   "method": "blamebox",
+   "trials": 25.16,
+   "right": 200
+  },
+  {
+   "case": "does not start, version",
+   "method": "leave-one-out + Fisher",
+   "trials": 96.0,
+   "right": 200
+  },
+  {
+   "case": "does not start, version",
+   "method": "add-one-in + Fisher",
+   "trials": 96.0,
+   "right": 200
+  },
+  {
+   "case": "does not start, version",
+   "method": "delta debugging + recheck",
+   "trials": 53.37,
+   "right": 200
+  }
+ ]
+}

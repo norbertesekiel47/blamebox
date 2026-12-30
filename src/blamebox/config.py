@@ -129,15 +129,33 @@ def _refuse_secrets(where: str, values: Mapping[str, Any]) -> None:
             )
 
 
-def load(path: Path) -> Config:
-    raw = yaml.safe_load(path.read_text())
+def _read(path: Path) -> dict[str, Any]:
+    try:
+        raw = yaml.safe_load(path.read_text())
+    except (yaml.YAMLError, UnicodeDecodeError) as error:
+        place = getattr(error, "problem_mark", None)
+        where = f" near line {place.line + 1}" if place else ""
+        raise ConfigError(f"{path} is not valid YAML{where}") from None
     if not isinstance(raw, dict):
         raise ConfigError(f"{path} should be a YAML mapping")
-    unknown = sorted(set(raw) - {*FIELDS, "settings", "env"})
+    unknown = sorted(str(name) for name in set(raw) - {*FIELDS, "settings", "env"})
     if unknown:
         raise ConfigError(f"{path}: unknown field {', '.join(unknown)}")
     if bool(raw.get("agent")) == bool(raw.get("import_path")):
         raise ConfigError(f"{path}: give either agent or import_path")
+    for names, kind, called in (
+        (("agent", "import_path", "prompt"), str, "text"),
+        (("skills", "mcp_servers"), list, "a list"),
+        (("settings", "env"), dict, "a mapping"),
+    ):
+        for name in names:
+            if raw.get(name) is not None and not isinstance(raw[name], kind):
+                raise ConfigError(f"{path}: {name} should be {called}")
+    return raw
+
+
+def load(path: Path) -> Config:
+    raw = _read(path)
     settings, env = dict(raw.get("settings") or {}), dict(raw.get("env") or {})
     _refuse_secrets("settings", settings)
     _refuse_secrets("env", env)
@@ -154,6 +172,8 @@ def load(path: Path) -> Config:
     for name, body in sections.items():
         parts["prompt section", name] = body
     for entry in raw.get("skills") or []:
+        if not isinstance(entry, str):
+            raise ConfigError(f"{path}: skills should be a list of folders")
         folder = (path.parent / entry).resolve()
         if not (folder / "SKILL.md").is_file():
             raise ConfigError(f"{path}: {entry} has no SKILL.md")
@@ -161,6 +181,8 @@ def load(path: Path) -> Config:
     for server in raw.get("mcp_servers") or []:
         if not isinstance(server, dict) or not server.get("name"):
             raise ConfigError(f"{path}: every MCP server needs a name")
+        if not isinstance(server.get("headers") or {}, dict):
+            raise ConfigError(f"{path}: headers of {server['name']} should be a mapping")
         _refuse_secrets(f"mcp_servers.{server['name']}.headers", server.get("headers") or {})
         parts["MCP server", str(server["name"])] = server
     for name, value in settings.items():

@@ -206,3 +206,34 @@ def test_report_can_be_written_while_a_run_is_going(
     (tmp_path / "results.jsonl").write_text("".join(lines[:21]))
     assert main(["report", str(tmp_path)]) == 0
     assert "Not finished yet" in Page((tmp_path / "report.html").read_text()).text
+
+
+@pytest.mark.parametrize(
+    ("bad", "says"),
+    [
+        ("agent: [claude", "not valid YAML near line"),
+        ("agent: {a: 1}", "agent should be text"),
+        ("agent: x\nsettings: [1, 2]", "settings should be a mapping"),
+        ("agent: x\nenv: KEY", "env should be a mapping"),
+        ("agent: x\nskills: review", "skills should be a list"),
+        ("agent: x\nskills: [{a: 1}]", "list of folders"),
+        ("agent: x\nmcp_servers: [docs]", "needs a name"),
+        ("agent: x\nmcp_servers: [{name: docs, headers: [a]}]", "headers of docs"),
+        ("agent: x\nprompt: missing.md", "missing.md"),
+        ("agent: x\n1: 2", "unknown field 1"),
+        ("", "should be a YAML mapping"),
+    ],
+)
+def test_a_bad_config_gets_a_message(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], bad: str, says: str
+) -> None:
+    (tmp_path / "bad.yaml").write_text(bad)
+    assert main(["plan", GOOD, str(tmp_path / "bad.yaml"), "--tasks", "bench/tasks"]) == 2
+    said = capsys.readouterr().err
+    assert says in said
+    assert str(tmp_path) in said
+
+
+def test_a_bad_task_folder_gets_a_message(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["plan", GOOD, BAD, "--tasks", GOOD]) == 2
+    assert GOOD in capsys.readouterr().err
