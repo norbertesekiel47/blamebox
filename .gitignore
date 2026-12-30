@@ -1,0 +1,12 @@
+# Upstream Harbor, for reading only. Never committed here.
+reference/
+.venv/
+.scratch/
+.100x/
+.env
+jobs/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.DS_Store
