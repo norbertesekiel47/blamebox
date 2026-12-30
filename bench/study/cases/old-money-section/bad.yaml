@@ -1,0 +1,13 @@
+# Case old-money-section: the section on money and dates is an outdated one.
+agent: claude-code
+version: "2.1.358"
+model: anthropic/claude-haiku-5-5
+prompt: prompt.md
+skills:
+  - ../../skills/good/exports
+  - ../../skills/good/logging
+  - ../../skills/extra/changelog
+mcp_servers:
+  - {name: handbook, transport: stdio, command: handbook, args: ["2026"]}
+  - {name: directory, transport: stdio, command: handbook, args: ["directory"]}
+settings: {max_turns: 60, reasoning_effort: medium}

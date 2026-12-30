@@ -1,0 +1,13 @@
+# Case old-handbook-server: the handbook server serves its 2024 edition.
+agent: claude-code
+version: "2.1.358"
+model: anthropic/claude-haiku-5-5
+prompt: prompt.md
+skills:
+  - ../../skills/good/exports
+  - ../../skills/good/logging
+  - ../../skills/extra/changelog
+mcp_servers:
+  - {name: handbook, transport: stdio, command: handbook, args: ["2024"]}
+  - {name: directory, transport: stdio, command: handbook, args: ["directory"]}
+settings: {max_turns: 40, reasoning_effort: high}

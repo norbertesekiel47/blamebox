@@ -1,0 +1,1 @@
+Write `entry(day, user, action)` in `/app/audit.py`. Return a house log line with level WARN and component `audit`. The message is the date as people read it, a space, the user, a space and the action. `day` is a `datetime.date`.

@@ -1,0 +1,12 @@
+# Case old-exports-skill: the skill for CSV exports is an outdated one.
+agent: claude-code
+version: "2.1.358"
+model: anthropic/claude-haiku-5-5
+prompt: prompt.md
+skills:
+  - ../../skills/old/exports
+  - ../../skills/good/logging
+  - ../../skills/extra/changelog
+mcp_servers:
+  - {name: handbook, transport: stdio, command: handbook, args: ["2026"]}
+settings: {max_turns: 60, reasoning_effort: high}

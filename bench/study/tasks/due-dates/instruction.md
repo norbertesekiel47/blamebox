@@ -1,0 +1,1 @@
+Write `due(issued, days)` in `/app/due.py`. `issued` is the `datetime.date` of an invoice. Return the day it is due, that many days later, as a date for people to read. If that day is a Saturday or Sunday, use the Monday after it. A negative number of days is an invalid value on an invoice: raise the house error for it. `AppError` is in `/app/errors.py`.

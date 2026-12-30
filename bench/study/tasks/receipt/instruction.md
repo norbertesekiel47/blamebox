@@ -1,0 +1,1 @@
+Write `receipt(day, items)` in `/app/receipt.py`. `day` is a `datetime.date` and `items` a list of `(name, cents)`. Return a list of lines for the customer: first `Date: ` and the date, then one line per item with its name, a colon, a space and the amount, and last `Total: ` and the sum. Discounts are items with negative cents.

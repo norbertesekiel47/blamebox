@@ -1,0 +1,1 @@
+Write `next_id(existing, log)` in `/app/ids.py`. `existing` is a list of house ids with the prefix `ord`, in any order. Return the house id for the number after the highest one, or for number 1 if the list is empty. Before returning, call `log(line)` once with a house log line: level INFO, component `orders`, message `created ` and the new id.

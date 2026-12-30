@@ -1,0 +1,1 @@
+Write `export(refunds, log)` in `/app/refunds.py`. Each refund is a tuple `(reference, reason, cents)`. Return a house CSV export as text with the columns reference, refund reason and amount, with amounts written as people read them. Then call `log(line)` once with a house log line: level INFO, component `refunds`, message `exported 3 refunds` with the real number.

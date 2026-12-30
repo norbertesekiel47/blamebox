@@ -32,7 +32,7 @@ packages = ["src/blamebox"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-exclude = ["prototype", "reference", "bench/tasks"]
+exclude = ["prototype", "reference", "bench/tasks", "bench/study/tasks"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "PT", "C4"]
@@ -40,7 +40,7 @@ select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "PT", "C4"]
 [tool.mypy]
 strict = true
 files = ["src", "tests", "bench"]
-exclude = ["bench/tasks"]
+exclude = ["bench/tasks", "bench/study/tasks"]
 
 [[tool.mypy.overrides]]
 module = ["harbor.*"]

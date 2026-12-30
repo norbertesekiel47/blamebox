@@ -221,9 +221,11 @@ class Runner:
         if known:
             outcome = self.log.outcomes[known]
         else:
-            attempt = sum(launch.key == key for launch in self.log.launches.values())
-            name = f"{phase}-c{config}-{self.tasks[task].name}-r{repeat}"
-            trial = f"{self.tag}-{name}" + (f"-again{attempt}" if attempt else "")
+            name = f"{self.tag}-{phase}-c{config}-{self.tasks[task].name}-r{repeat}"
+            trial, attempt = name, 0
+            while trial in self.log.launches:  # cut off by a crash, or a config that was edited
+                attempt += 1
+                trial = f"{name}-again{attempt}"
             launch = Launch(trial, key, phase, self._batches, config, self.tasks[task].name, repeat)
             self.log.start(launch)
             outcome = await self.execute(launch)

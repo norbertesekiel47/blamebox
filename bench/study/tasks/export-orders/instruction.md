@@ -1,0 +1,1 @@
+Write `export(orders)` in `/app/export.py`. Each order is a dict with `id` (text), `day` (a `datetime.date`), `customer` (text) and `total` (whole cents). Return a house CSV export as text with the columns order id, order date, customer and total amount, one row per order in the order given. Dates and amounts are written as people read them.

@@ -1,0 +1,81 @@
+# The real-agent study: planted regressions on Claude Code with a cheap model.
+#
+#     docker build -t blamebox-study-base:1 bench/study/base
+#     uv run python -m blamebox.study bench/study/study.toml truth  --out runs/study --max-dollars N
+#     uv run python -m blamebox.study bench/study/study.toml search --out runs/study --max-dollars N
+#
+# It needs an API key and costs real money. --max-dollars has no default on purpose. It covers
+# everything under --out, both parts together.
+#
+# Twelve small tasks. Each can only be solved by following the team's house rules, and the rules are
+# not in the task. They come from the config: from the prompt, a skill or an MCP server. A case
+# breaks one of those among five or six changes that should not matter.
+#
+# Part 1, truth. Every config that decides whether a planted regression is real runs
+# `truth_repeats` times on each task, apart from any search. A case only counts if
+#   one       good plus the culprit does worse than good
+#   either    the same for each of the two alone
+#   together  good plus both does worse than good, and worse than good plus either half
+#   none      good plus every change does not do worse than good
+# "Does worse" means the 95% interval of the drop lies above zero. A case that fails this is
+# reported as a plant that did not work, and its searches are not scored.
+#
+# Part 2, search. `blamebox run`, as a user would call it, once per case and seed. Each search and
+# its confirmation use fresh trials, never those of part 1 or of another search.
+#
+# Reported: the grade of every search (right, half, wrong, accused, cleared, undecided), its trials
+# and dollars, and whether its confirmation held.
+# Goals: no accusation when nothing regressed, and at least 90% of named culprits right.
+
+good = "bench/study/good.yaml"
+cases = "bench/study/cases"
+tasks = "bench/study/tasks"
+parallel = 4
+dollars_per_trial = 0.03
+truth_repeats = 5
+
+[search]
+seeds = [1, 2, 3]
+max_trials = 200
+max_dollars = 5.0
+confirm_repeats = 1
+
+[[case]]
+name = "old-money-section"
+kind = "one"
+culprit = ['prompt section "Money and dates"']
+
+[[case]]
+name = "old-exports-skill"
+kind = "one"
+culprit = ['skill "exports"']
+
+[[case]]
+name = "old-handbook-server"
+kind = "one"
+culprit = ['MCP server "handbook"']
+
+[[case]]
+name = "too-few-turns"
+kind = "one"
+culprit = ['setting "max_turns"']
+
+[[case]]
+name = "asks-first"
+kind = "one"
+culprit = ['prompt section "Working with the team"']
+
+[[case]]
+name = "log-format-lost"
+kind = "together"
+culprit = ['prompt section "Logging"', 'skill "logging"']
+
+[[case]]
+name = "two-ways-to-stop"
+kind = "either"
+culprit = ['setting "max_turns"', 'prompt section "Working with the team"']
+
+[[case]]
+name = "nothing-regressed"
+kind = "none"
+culprit = []

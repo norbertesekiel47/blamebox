@@ -65,13 +65,17 @@ class Change:
 
 
 def split_sections(text: str) -> dict[str, str]:
-    """Markdown split at its headings, outside code fences. Repeated headings get a number."""
+    """Markdown split at its headings, outside code fences. Repeated headings get a number.
+
+    Blank lines around a section are dropped. They depend on what follows it, so adding a section
+    would otherwise look like a change to the one before.
+    """
     sections: dict[str, str] = {}
     name, lines, fenced = INTRO, list[str](), False
 
     def close() -> None:
-        body = "".join(lines)
-        if not body.strip():
+        body = "".join(lines).rstrip().lstrip("\n")
+        if not body:
             return
         unique, count = name, 2
         while unique in sections:
@@ -301,7 +305,7 @@ def mix(good: Config, bad: Config, changes: tuple[Change, ...], config: int) -> 
         import_path=parts["agent", ""].get("import_path"),
         version=parts.get(("version", "")),
         model=parts.get(("model", "")),
-        prompt="".join(b if b.endswith("\n") else b + "\n" for b in bodies),
+        prompt="\n\n".join(bodies) + "\n" if bodies else "",
         skills=tuple(value for _, value in named("skill")),
         mcp_servers=tuple(value for _, value in named("MCP server")),
         settings=dict(named("setting")),

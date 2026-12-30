@@ -1,0 +1,11 @@
+# The config that works, for every case of the study.
+agent: claude-code
+version: "2.1.358"
+model: anthropic/claude-haiku-5-5
+prompt: good/prompt.md
+skills:
+  - skills/good/exports
+  - skills/good/logging
+mcp_servers:
+  - {name: handbook, transport: stdio, command: handbook, args: ["2026"]}
+settings: {max_turns: 40, reasoning_effort: medium}

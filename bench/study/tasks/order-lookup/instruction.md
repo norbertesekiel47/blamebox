@@ -1,0 +1,1 @@
+Write `find(orders, number)` in `/app/orders.py`. `orders` maps house ids with the prefix `ord` to order dicts. Return the order with that number. If there is none, raise the house error for an order that was not found. `AppError` is in `/app/errors.py`.

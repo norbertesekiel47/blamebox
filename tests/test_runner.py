@@ -178,6 +178,7 @@ def test_a_cached_result_is_only_used_for_the_same_trial(tmp_path: Path, changed
     cells = [(1, 1), (1, 1)] if changed == "repeat" else [(1, 1)]
     asyncio.run(runner.batch("confirm" if changed == "phase" else "search", cells))
     assert len(agent.ran) == 1
+    assert len(runner.log.launches) == 2, "a trial took the name of an older one"
 
 
 def test_two_runs_cannot_share_one_budget(tmp_path: Path) -> None:

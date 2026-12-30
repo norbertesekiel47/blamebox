@@ -155,13 +155,13 @@ def test_a_new_section_lands_where_it_was_written(pair: tuple[Config, Config]) -
 
 
 def test_moving_sections_is_a_change_of_its_own() -> None:
-    parts = {("agent", ""): {"agent": "x"}, ("prompt section", "A"): "# A\n"}
-    parts |= {("prompt section", "B"): "# B\n"}
+    parts = {("agent", ""): {"agent": "x"}, ("prompt section", "A"): "# A"}
+    parts |= {("prompt section", "B"): "# B"}
     good, bad = Config(parts, ("A", "B")), Config(parts, ("B", "A"))
     changes = compare(good, bad)
     assert [c.label for c in changes] == ["prompt section order"]
-    assert mix(good, bad, changes, 0).prompt == "# A\n# B\n"
-    assert mix(good, bad, changes, 1).prompt == "# B\n# A\n"
+    assert mix(good, bad, changes, 0).prompt == "# A\n\n# B\n"
+    assert mix(good, bad, changes, 1).prompt == "# B\n\n# A\n"
 
 
 def test_swapping_the_agent_moves_its_version_and_settings_with_it() -> None:
@@ -177,7 +177,15 @@ def test_swapping_the_agent_moves_its_version_and_settings_with_it() -> None:
 def test_sections_survive_fences_and_repeats() -> None:
     sections = split_sections(GOOD_PROMPT + "# Style\nAgain.\n")
     assert list(sections) == ["introduction", "Testing", "Style", "Finish", "Style (2)"]
-    assert "".join(sections.values()) == GOOD_PROMPT + "# Style\nAgain.\n"
+    lines = [line for body in sections.values() for line in body.splitlines()]
+    assert lines == [line for line in (GOOD_PROMPT + "# Style\nAgain.\n").splitlines() if line]
+
+
+def test_adding_a_section_does_not_change_the_one_before_it() -> None:
+    before = split_sections("Intro.\n\n## Style\n\nShort.\n")
+    after = split_sections("Intro.\n\n## Style\n\nShort.\n\n\n## Talk\n\nLess.")
+    assert list(after) == [*before, "Talk"]
+    assert {name: after[name] for name in before} == before
 
 
 def test_the_prompt_reaches_harbor_word_for_word(tmp_path: Path) -> None:

@@ -1,0 +1,1 @@
+Write `export(items)` in `/app/stock.py`. Each item is a tuple `(number, name, count)`. Return a house CSV export as text with the columns item id, item name and count. The item id is the house id for that number, with the prefix `sku`.

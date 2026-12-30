@@ -1,0 +1,1 @@
+Write `export(customers)` in `/app/customers.py`. Each customer is a tuple `(number, name, since)` where `since` is a `datetime.date`. Return a house CSV export as text with the columns customer id, customer name and customer since, sorted by number. The customer id is the house id for that number, with the prefix `cus`. Dates are written as people read them.
