@@ -14,7 +14,7 @@ from typing import Any
 
 import numpy as np
 
-from blamebox.engine import Belief, Settings, Trial, infer
+from blamebox.engine import Belief, Settings, Trial, expected_pass_rate, infer
 from blamebox.explanations import Explanation, Kind, build_space
 from blamebox.runner import Launch, Outcome, read_log
 from blamebox.search import CRASHES
@@ -29,14 +29,23 @@ class Run:
 
     name: str
     about: dict[str, Any]
+    settings: Settings
     verdict: dict[str, Any] | None
     log: list[tuple[Launch, Outcome | None]]
     beliefs: list[tuple[int, Belief]]
     """After each batch of the search: how many trials there were, and what they said."""
+    informed: Belief
+    """What the search trials and the later check trials say together. For the forecast only."""
 
     @property
     def labels(self) -> list[str]:
         return [c["label"] for c in self.about["changes"]]
+
+    @property
+    def order(self) -> list[int]:
+        """The changes as the page shows them: the ones blamed come first, everywhere."""
+        rest = [c for c in range(len(self.labels)) if c not in self.culprits]
+        return [*self.culprits, *rest]
 
     @property
     def fresh(self) -> int:
@@ -62,22 +71,30 @@ def read_run(folder: Path) -> Run:
     tasks = about["tasks"]
     settings = Settings(len(about["changes"]), len(tasks), about["settings"]["max_trials"])
     batches: dict[int, list[Trial]] = defaultdict(list)
+    fresh: list[Trial] = []
     for launch, outcome in log:
-        if launch.phase == "search" and outcome:
-            task = tasks.index(launch.task)
-            batches[launch.batch].append(Trial(launch.config, task, outcome.passed, 0.0))
+        if outcome:
+            trial = Trial(launch.config, tasks.index(launch.task), outcome.passed, 0.0)
+            (batches[launch.batch] if launch.phase == "search" else fresh).append(trial)
     history: list[Trial] = []
     beliefs = [(0, infer(history, settings))]
     for number in sorted(batches):
         history = [*history, *batches[number]]
         beliefs.append((len(history), infer(history, settings)))
-    return Run(folder.resolve().name, about, verdict, log, beliefs)
+    informed = infer([*history, *fresh], settings)
+    return Run(folder.resolve().name, about, settings, verdict, log, beliefs, informed)
 
 
 def _split(label: str) -> tuple[str, str]:
     """`skill "review"` is of the kind skill and called review. `model` is just the model."""
     kind, quote, name = label.partition(' "')
     return ("", kind) if not quote else (kind, name.removesuffix('"'))
+
+
+def _script_data(data: dict[str, Any]) -> str:
+    """JSON for a script element. "<" is escaped so that a label can never close the element."""
+    encoded = json.dumps(data).replace("<", "\\u003c")
+    return encoded
 
 
 # --- Words -----------------------------------------------------------------------------------
@@ -118,22 +135,17 @@ def _headline(run: Run) -> tuple[str, str]:
 
 
 def _cost(run: Run) -> str:
-    ended = [o for _, o in run.log if o]
-    settings = run.about["settings"]
-    tiles = [
-        ("Trials", f"{len(run.log)}", f"of {settings['max_trials']} allowed"),
-        ("Cost", f"${run.dollars:.2f}", f"of ${settings['max_dollars']:.2f} allowed"),
-        ("Mixes tried", f"{len({x.config for x, _ in run.log})}", f"of {2 ** len(run.labels)}"),
-        (
-            "Agent time",
-            f"{sum(o.seconds for o in ended) / 60:.0f} min",
-            f"{settings['parallel']} trials at once",
-        ),
-    ]
-    cells = "".join(
-        f"<div class=tile><dt>{a}</dt><dd>{b}<small>{c}</small></dd></div>" for a, b, c in tiles
-    )
-    return f"<section><h2>What it cost</h2><dl>{cells}</dl></section>"
+    settings, mixes = run.about["settings"], len({x.config for x, _ in run.log})
+    minutes = sum(o.seconds for _, o in run.log if o) / 60
+    return f"""
+<section>
+  <h2>What it cost</h2>
+  <p class=cost><strong>{len(run.log)} trials</strong> of at most {settings["max_trials"]},
+  in {mixes} of the {2 ** len(run.labels)} possible mixes.
+  <strong>${run.dollars:.2f}</strong> of at most ${settings["max_dollars"]:.2f}.
+  <strong>{minutes:.0f} minutes</strong> of agent time, with {settings["parallel"]} trials
+  at once.</p>
+</section>"""
 
 
 @dataclass(frozen=True)
@@ -142,21 +154,25 @@ class Mixes:
 
     groups: list[tuple[str, list[int]]]
     names: dict[int, str]
-    tally: dict[int, Counter[str]]
+    tally: dict[tuple[int, str], Counter[str]]
+    """What happened to a config in the search and in the check afterwards."""
 
-    def passed(self, configs: list[int]) -> tuple[int, int]:
-        hits = sum(self.tally[c]["pass"] for c in configs)
-        return hits, hits + sum(self.tally[c]["fail"] for c in configs)
+    def passed(self, configs: list[int], *phases: str) -> tuple[int, int]:
+        counts = [self.tally[c, phase] for c in configs for phase in phases]
+        hits = sum(count["pass"] for count in counts)
+        return hits, hits + sum(count["fail"] for count in counts)
 
 
 def _mixes(run: Run) -> Mixes:
-    tally: dict[int, Counter[str]] = defaultdict(Counter)
+    tally: dict[tuple[int, str], Counter[str]] = defaultdict(Counter)
+    trials: Counter[int] = Counter()
     for launch, outcome in run.log:
-        tally[launch.config][RESULT[outcome.passed] if outcome else "lost"] += 1
+        tally[launch.config, launch.phase][RESULT[outcome.passed] if outcome else "lost"] += 1
+        trials[launch.config] += 1
     k, guilty = len(run.labels), sum(1 << c for c in run.culprits)
     bad = 2**k - 1
     # Most trials first, which puts the good and the bad config at the top of their groups.
-    everything = sorted(tally, key=lambda c: (-tally[c].total(), c))
+    everything = sorted(trials, key=lambda c: (-trials[c], c))
     groups = [("", everything)]
     names = {0: "Good config", bad: "Bad config"}
     for c in range(k):
@@ -169,7 +185,7 @@ def _mixes(run: Run) -> Mixes:
         broken = [c for c in everything if _broken_by(Explanation(kind, run.culprits), c)]
         without, having = {
             Kind.ONE: ("Without it", "With it"),
-            Kind.TOGETHER: ("With one of the two at most", "With both"),
+            Kind.TOGETHER: ("With at most one of the two", "With both"),
             Kind.EITHER: ("With neither", "With at least one"),
         }[kind]
         groups = [(without, [c for c in everything if c not in broken]), (having, broken)]
@@ -188,7 +204,7 @@ def _switches(run: Run, config: int) -> str:
     cells = "".join(
         f'<i class="{"on" if config >> c & 1 else "off"}{" guilty" if c in run.culprits else ""}">'
         "</i>"
-        for c in range(len(run.labels))
+        for c in run.order
     )
     on = [label for c, label in enumerate(run.labels) if config >> c & 1]
     says = f"On: {', '.join(on)}" if on else "All off"
@@ -250,7 +266,7 @@ def _confirmation(run: Run, mixes: Mixes) -> str:
 def _plot(run: Run, shown: list[int], size: str, width: int, height: int) -> str:
     """The lines of the chart at one size. A phone gets its own drawing, not a shrunken one."""
     xs = [n for n, _ in run.beliefs]
-    left, right, top, bottom = 44, 14, 14, 34
+    left, right, top, bottom = 44, 14, 8, 34
 
     def at(n: float, p: float) -> tuple[float, float]:
         return (
@@ -281,7 +297,7 @@ def _plot(run: Run, shown: list[int], size: str, width: int, height: int) -> str
     return f"""<svg class={size} viewBox="0 0 {width} {height}" data-x="{places}" aria-hidden=true>
       {grid}{ticks}
       <line class=limit x1="{left}" x2="{width - right}" y1="{limit:.1f}" y2="{limit:.1f}"/>
-      <text x="{left + 6}" y="{limit + 16:.1f}">sure at 97%</text>
+      <text x="{left + 6}" y="{limit + 16:.1f}">97%: sure enough to name it</text>
       {lines}
       <circle class=tip cx="{end_x:.1f}" cy="{end_y:.1f}" r="5"/>
       <line class=cursor y1="{top}" y2="{height - bottom}" visibility=hidden />
@@ -298,9 +314,12 @@ def _chart(run: Run) -> str:
     peaks = np.max([b.probability for n, b in run.beliefs if n], axis=0)
     others = [int(i) for i in np.argsort(-peaks) if i != answer][:4]
     shown = [answer, *others]
-    names = [explanations[i].describe(run.labels) for i in shown]
-    percent = [[f"{100 * float(b.probability[i]):.0f}%" for i in shown] for _, b in run.beliefs]
-    keys = [names[0], names[1], f"{len(others) - 1} others that came closest"][: len(shown)]
+    names = [*(explanations[i].describe(run.labels) for i in shown), "everything else"]
+    percent = [
+        [f"{100 * float(p):.0f}%" for p in (*b.probability[shown], 1 - b.probability[shown].sum())]
+        for _, b in run.beliefs
+    ]
+    keys = [names[0], names[1], f"{len(others) - 1} others that came closest"]
     legend = "".join(
         f'<li><i class="stroke s{k}"></i>{escape(name)}</li>' for k, name in enumerate(keys)
     )
@@ -309,21 +328,20 @@ def _chart(run: Run) -> str:
         for n, ps in zip(xs, percent, strict=True)
     )
     heads = "".join(f"<th scope=col>{escape(name)}</th>" for name in names)
-    # "<" is escaped so that a label can never close the script element.
-    data = {"names": names, "trials": xs, "p": percent}
-    encoded = json.dumps(data).replace("<", "\\u003c")
+    data = _script_data({"names": names, "trials": xs, "p": percent})
     opening = 2 * len(run.about["tasks"])
     return f"""
 <section>
   <h2>How it made up its mind</h2>
   <p class=lead>How likely each explanation was as the search went on. The first {opening} trials
-  only compare good with bad, so nothing can stand out before that.</p>
+  only compare good with bad, so nothing can stand out before that. It names a change once the
+  line passes 97%.</p>
   <ul class=legend>{legend}</ul>
   <figure class=chart tabindex=0 aria-label="Probability of each explanation by trial">
-    {_plot(run, shown, "wide", 760, 300)}{_plot(run, shown, "narrow", 360, 260)}
+    {_plot(run, shown, "wide", 760, 250)}{_plot(run, shown, "narrow", 360, 250)}
     <figcaption>Search trials</figcaption>
     <div class=tooltip hidden></div>
-    <script type="application/json">{encoded}</script>
+    <script type="application/json">{data}</script>
   </figure>
   <details><summary>The same as a table</summary>
     <div class=scroll><table class=numbers><thead><tr><th scope=col>Trials</th>{heads}</tr></thead>
@@ -333,119 +351,174 @@ def _chart(run: Run) -> str:
 
 def _matrix(run: Run, mixes: Mixes) -> str:
     """Every mix as a row of switches, next to what happened on each task."""
-    cells: dict[tuple[int, str], list[tuple[Launch, Outcome | None]]] = defaultdict(list)
+    cells: dict[tuple[int, str, str], str] = defaultdict(str)
+    seen: set[str] = set()
     for launch, outcome in run.log:
-        cells[launch.config, launch.task].append((launch, outcome))
-
-    def mark(launch: Launch, outcome: Outcome | None) -> str:
         kind = RESULT[outcome.passed] if outcome else "lost"
+        seen.add(kind)
         says = f"{WORDS[kind]}: {mixes.names[launch.config]}, {launch.task}"
+        says += ", in the check" if launch.phase == "confirm" else ", in the search"
         if outcome and outcome.exceptions:
             says += f", {', '.join(outcome.exceptions)}"
-        return (
+        cells[launch.config, launch.task, launch.phase] += (
             f'<a class="mark {kind}" href="trials/{escape(launch.id)}/" title="{escape(says)}" '
             f'aria-label="{escape(says)}"></a>'
         )
+    phases = [("search", "Search"), ("confirm", "Check")][: 2 if run.fresh else 1]
 
     def row(config: int) -> str:
         marks = "".join(
-            f"<td><div class=marks>{''.join(mark(*x) for x in cells[config, task])}</div></td>"
+            f"<td><div class=marks>{cells[config, task, 'search']}"
+            + (
+                f"<span class=check>{check}</span>"
+                if (check := cells[config, task, "confirm"])
+                else ""
+            )
+            + "</div></td>"
             for task in run.about["tasks"]
         )
-        hits, total = mixes.passed([config])
+        scores = ""
+        for phase, title in phases:
+            hits, total = mixes.passed([config], phase)
+            score = f"{hits} of {total}" if total else ""
+            scores += f'<span class=score data-of="{title}">{score}</span>'
         return (
             f"<tr><th scope=row><div class=mix><span class=name>{escape(mixes.names[config])}"
-            f"</span>{_switches(run, config)}</div></th>"
-            f"<td class=score>{hits} of {total}</td>{marks}</tr>"
+            f"</span>{_switches(run, config)}{scores}</div></th>{marks}</tr>"
         )
 
     body = ""
     for title, configs in mixes.groups:
         if title and configs:
-            hits, total = mixes.passed(configs)
-            share = f"{100 * hits / total:.0f}% passed" if total else "none finished"
+            hits, total = mixes.passed(configs, "search", "confirm")
+            share = f"{hits} of {total} passed" if total else "none finished"
             body += (
-                f"<tr class=group><th scope=rowgroup colspan={2 + len(run.about['tasks'])}>"
+                f"<tr class=group><th scope=rowgroup colspan={1 + len(run.about['tasks'])}>"
                 f"<span><strong>{title}</strong>{share}</span></th></tr>"
             )
         body += "".join(map(row, configs))
-    heads = "".join(
-        f'<span class="tilt{" guilty" if c in run.culprits else ""}" title="{escape(label)}">'
-        f"{escape(_split(label)[1])}</span>"
-        for c, label in enumerate(run.labels)
+    names = "".join(
+        f'<span class="tilt{" guilty" if c in run.culprits else ""}" '
+        f'title="{escape(run.labels[c])}">{escape(_split(run.labels[c])[1])}</span>'
+        for c in run.order
     )
     tasks = "".join(
         f"<th scope=col><span class=tilt>{escape(t)}</span></th>" for t in run.about["tasks"]
+    )
+    switch = "<li><span class=switches><i class='{}'></i></span>{}</li>"
+    legend = "".join(
+        [
+            "<li><i class='mark pass'></i>Passed</li><li><i class='mark fail'></i>Failed</li>",
+            "<li><i class='mark crash'></i>Crashed or cut off, not counted</li>"
+            if seen & {"crash", "lost"}
+            else "",
+            "<li><span class=check><i class='mark pass'></i></span>Run later, as the check</li>"
+            if run.fresh
+            else "",
+            switch.format("on guilty", "On, and blamed") if run.culprits else "",
+            switch.format("on", "On") + switch.format("off", "Off"),
+        ]
     )
     return f"""
 <section>
   <h2>Every trial</h2>
   <p class=lead>A row is one mix of the two configs: a switch that is on takes that change from the
   bad one. A mark is one trial on one task, and opens its files.</p>
-  <ul class=legend>
-    <li><i class="mark pass"></i>Passed</li><li><i class="mark fail"></i>Failed</li>
-    <li><i class="mark crash"></i>Crashed or cut off, not counted</li>
-  </ul>
+  <ul class=legend>{legend}</ul>
   <div class=scroll><table class=matrix>
     <thead><tr><th scope=col><div class=mix><span class=name>Mix</span>
-    <span class=switches>{heads}</span></div></th><th scope=col class=score>Passed</th>{tasks}</tr>
+    <span class=switches>{names}</span>
+    {"".join(f"<span class=score>{title}</span>" for _, title in phases)}</div></th>{tasks}</tr>
     </thead>
     <tbody>{body}</tbody>
   </table></div>
 </section>"""
 
 
-def _bank(run: Run) -> str:
-    """Every change as a switch, with the culprit's on, and the chance that each plays a part."""
-    space, final = build_space(len(run.labels)), run.beliefs[-1][1].probability
+def _bank(run: Run, mixes: Mixes) -> str:
+    """Every change as a working switch, and what to expect of the mix they are set to.
+
+    It opens on the good config plus the culprit. Without a culprit it opens on the bad config.
+    """
+    k, blamed = len(run.labels), len(run.culprits)
+    space, final = build_space(k), run.beliefs[-1][1]
+    shown = sum(1 << c for c in run.culprits) or 2**k - 1
     items = ""
-    for i, change in enumerate(run.about["changes"]):
+    for i in run.order:
         part = sum(
-            float(p) for e, p in zip(space.explanations, final, strict=True) if i in e.changes
+            float(p)
+            for e, p in zip(space.explanations, final.probability, strict=True)
+            if i in e.changes
         )
-        kind, name = _split(change["label"])
-        guilty = i in run.culprits
+        kind, name = _split(run.labels[i])
+        # The label once on each large card. The small rows beside them read as the same thing.
+        likely = "" if blamed and i not in run.culprits else "<small>likely involved</small>"
+        pressed = "true" if shown >> i & 1 else "false"
         items += (
-            f'<li class="{"guilty" if guilty else ""}"><i class="{"on" if guilty else "off"}"></i>'
-            f"<b>{100 * part:.0f}%<small>likely involved</small></b>"
-            f"<div><span>{escape(kind)}</span><strong>{escape(name)}</strong>"
-            f"<span class=detail>{escape(change['detail'])}</span></div></li>"
+            f'<li class="{"guilty" if i in run.culprits else ""}">'
+            f"<button type=button data-bit={i} aria-pressed={pressed}>"
+            f"<i></i><b>{100 * part:.0f}%{likely}</b>"
+            f"<span class=what><span>{escape(kind)}</span><strong>{escape(name)}</strong>"
+            f"<span class=detail>{escape(run.about['changes'][i]['detail'])}</span></span>"
+            "</button></li>"
         )
-    k = len(run.labels)
-    wide = k if k <= 6 else (k + 1) // 2
-    middle = wide if wide <= 4 else (wide + 1) // 2
-    return (
-        f'<ul class=bank style="--wide:{wide};--middle:{middle}" '
-        f'aria-label="All {k} changes">{items}</ul>'
-    )
+    rates = [round(100 * float(r)) for r in expected_pass_rate(run.informed, run.settings)]
+    ran = {}
+    for config, name in mixes.names.items():
+        parts = [(mixes.passed([config], p), p) for p in ("search", "confirm")]
+        told = [
+            f"{hits} of {total} in the {'check' if phase == 'confirm' else 'search'}"
+            for (hits, total), phase in parts
+            if total
+        ]
+        if told:
+            ran[config] = f"{name}: passed {', '.join(told)}."
+    data = {"shown": shown, "expected": rates, "ran": ran}
+    sizes = f"--blamed:{blamed};--rows:{(k - blamed + 1) // 2}"
+    return f"""
+    <div class=bench>
+      <ul class="bank{" named" if blamed else ""}" style="{sizes}"
+        aria-label="All {k} changes">{items}</ul>
+      <div class=readout>
+        <p>Flip any switch. On is the bad config's version.
+        <strong class=said aria-live=polite></strong></p>
+        <div class=meter><i style="width:{rates[shown]}%"></i></div>
+        <output>{rates[shown]}%</output><small>forecast pass rate</small>
+      </div>
+      <script type="application/json">{_script_data(data)}</script>
+    </div>"""
 
 
 def _failures(run: Run, mixes: Mixes) -> str:
-    """Failed and crashed trials, crashes first, each with a link to its folder."""
+    """Failed and crashed trials, crashes first, then mix by mix, each with a link to its folder."""
     bad = [(x, o) for x, o in run.log if o is None or not o.passed]
-    bad.sort(key=lambda pair: pair[1] is not None and pair[1].passed is not None)
+    place = {c: i for i, c in enumerate(c for _, configs in mixes.groups for c in configs)}
+    bad.sort(key=lambda x: (x[1] is not None and x[1].passed is not None, place[x[0].config]))
+    crashed = any(o is None or o.passed is None for _, o in bad)
     exceptions = Counter(e for _, o in run.log if o for e in o.exceptions)
-    note = head = ""
+    note = ""
     if exceptions:
         kinds = ", ".join(f"{escape(name)} ({n})" for name, n in exceptions.most_common())
         note = f"<p class=lead>Exceptions recorded: {kinds}.</p>"
-        head = "<th scope=col>Exception</th>"
     rows = ""
     for launch, outcome in bad:
+        result = WORDS[RESULT[outcome.passed] if outcome else "lost"]
         raised = escape(", ".join(outcome.exceptions)) if outcome else ""
         rows += (
-            f"<tr><td>{WORDS[RESULT[outcome.passed] if outcome else 'lost']}</td>"
-            f"<td>{escape(launch.task)}</td><td>{escape(mixes.names[launch.config])}</td>"
+            f"<tr><td>{escape(mixes.names[launch.config])}</td>"
+            f'<td><a href="trials/{escape(launch.id)}/">{escape(launch.task)}</a></td>'
+            + (f"<td>{result}</td>" if crashed else "")
             + (f"<td>{raised}</td>" if exceptions else "")
-            + f'<td><a href="trials/{escape(launch.id)}/">{escape(launch.id)}</a></td></tr>'
+            + "</tr>"
         )
+    head = "<th scope=col>Result</th>" if crashed else ""
+    head += "<th scope=col>Exception</th>" if exceptions else ""
     return f"""
 <section>
   <h2>Trials that did not pass</h2>{note}
   <details><summary>All {len(bad)}, with links to their files</summary>
-  <div class=scroll><table class=numbers><thead><tr><th scope=col>Result</th>
-  <th scope=col>Task</th><th scope=col>Mix</th>{head}<th scope=col>Files</th></tr></thead>
-  <tbody>{rows}</tbody></table></div></details>
+  <div class=scroll><table class=numbers><thead><tr><th scope=col>Mix</th>
+  <th scope=col>Task</th>{head}</tr></thead><tbody>{rows}</tbody></table></div></details>
 </section>"""
 
 
@@ -458,7 +531,7 @@ def write_report(folder: Path) -> Path:
         name=escape(run.name),
         title=title,
         support=support,
-        bank=_bank(run),
+        bank=_bank(run, mixes),
         body=_confirmation(run, mixes)
         + _matrix(run, mixes)
         + _chart(run)

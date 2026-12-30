@@ -17,6 +17,7 @@ from blamebox.runner import Launch, Outcome, Task
 
 GOOD, BAD = "bench/container/good.yaml", "bench/container/bad.yaml"
 SECRET = "sk-do-not-print-me"
+CHECK_COUNT = r'<th scope=row>.*?class=name>([^<]*)<.*?data-of="Check">([^<]*)<'
 
 
 class Fake:
@@ -107,6 +108,15 @@ def test_from_two_files_to_a_confirmed_culprit(
     assert {link for link in page.links if link.startswith("trials/")} == {
         f"trials/{trial}/" for trial in first
     }
+    # The counts in "Confirmed" can be found again in the table of every trial.
+    shown = dict(re.findall(CHECK_COUNT, (out / "report.html").read_text()))
+    checked = verdict["confirmation"]
+    assert {name: shown[name] for name in shown if shown[name]} == {
+        "Good config": "{} of {}".format(*checked["adding"]["healthy"]),
+        "Good plus both": "{} of {}".format(*checked["adding"]["harmed"]),
+        "Bad without both": "{} of {}".format(*checked["removing"]["healthy"]),
+        "Bad config": "{} of {}".format(*checked["removing"]["harmed"]),
+    }
 
     # The same command again costs nothing and says the same.
     before = (out / "report.html").read_text()
@@ -173,7 +183,7 @@ def test_a_label_cannot_break_the_page(fake: Fake, tmp_path: Path) -> None:
     configs = {name: str(tmp_path / f"{name}.yaml") for name in ("good", "bad")}
     assert main(command(tmp_path / "run", **configs)) == 0
     source = (tmp_path / "run" / "report.html").read_text()
-    assert Page(source).scripts == 2  # the chart's data and the page's own code
+    assert Page(source).scripts == 3  # two of data and the page's own code
     assert evil not in source
 
 

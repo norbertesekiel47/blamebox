@@ -14,6 +14,7 @@ from blamebox.engine import (
     choose,
     decide,
     expected_cost,
+    expected_pass_rate,
     infer,
     information,
     next_step,
@@ -172,6 +173,15 @@ def test_finds_nothing_in_noise() -> None:
         while not (step := next_step(history, settings)).verdict:
             history += [Trial(c, t, bool(rng.random() < 0.6)) for c, t in step.launch]
         assert step.verdict.outcome is not Outcome.NAMED
+
+
+def test_the_expected_pass_rate_drops_where_the_culprit_is() -> None:
+    settings = Settings(changes=4, tasks=6, max_trials=300)
+    _, _, history = search(settings, together(1, 3), pass_rates=(0.95, 0.15))
+    rates = expected_pass_rate(infer(history, settings), settings)
+    for config in range(16):
+        assert (rates[config] < 0.4) == (config & 0b1010 == 0b1010), config
+        assert (rates[config] > 0.8) == (config & 0b1010 != 0b1010), config
 
 
 # --- When it may stop --------------------------------------------------------------------------

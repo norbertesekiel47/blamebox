@@ -54,14 +54,17 @@ def try_bug(bug: dict[str, str]) -> str:
 
 def main() -> int:
     bugs = json.loads((ROOT / "tests/planted_bugs.json").read_text())
-    with tempfile.TemporaryDirectory(prefix="blamebox-clean-") as folder:
-        status, output = run_test(copy_code(Path(folder)), "tests")
-        if status != 0:
-            print(output)
-            print("The tests fail without any bug planted. Fix that first.")
-            return 1
-    with ThreadPoolExecutor(4) as pool:
+    with (
+        tempfile.TemporaryDirectory(prefix="blamebox-clean-") as folder,
+        ThreadPoolExecutor(5) as pool,
+    ):
+        clean = pool.submit(run_test, copy_code(Path(folder)), "tests")
         results = list(pool.map(try_bug, bugs))
+        status, output = clean.result()
+    if status != 0:
+        print(output)
+        print("The tests fail without any bug planted. Fix that first.")
+        return 1
     for bug, result in zip(bugs, results, strict=True):
         print(f"{result:8} {bug['why']}\n         {bug['test'].partition('::')[2]}")
     caught = results.count("caught")
