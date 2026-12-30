@@ -17,3 +17,39 @@ ts	id	event	commit	hash	note	result
 2026-12-30T07:34:13Z	engine-order	mutate	f80bc32	954d57ce4f309c01	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/engine-order.txt	killed 1 of 1
 2026-12-30T07:34:13Z	engine-cap	mutate	f80bc32	954d57ce4f309c01	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/engine-cap.txt	killed 2 of 2
 2026-12-30T07:34:17Z	engine-sums	mutate	f80bc32	954d57ce4f309c01	killed 7, survived 0, invalid 0. 7 planted. Report in verify/mutation/engine-sums.txt	killed 7 of 7
+2026-12-30T08:53:38Z	runner-caps	add	77d3ee9	7378ea89af93e663	No order of trial starts and ends passes the trial cap, and the dollar cap is passed only by what a trial costs beyond the amount set aside for it	unchecked
+2026-12-30T08:53:38Z	runner-cache	add	77d3ee9	7378ea89af93e663	A finished trial is never run or paid for twice, and a result is reused only for the same config, task content, phase and repeat	unchecked
+2026-12-30T08:53:38Z	runner-grades	add	77d3ee9	77a4f538bb835714	A result counts as pass or fail only if the agent ran and finished, or failed in a way Harbor calls its own	unchecked
+2026-12-30T08:53:39Z	search-crashes	add	77d3ee9	2e9a499706e2a933	A change that stops the agent from starting is named, and a setup where nothing runs is given up after 8 trials	unchecked
+2026-12-30T08:53:39Z	search-confirm	add	77d3ee9	2e9a499706e2a933	Confirmation uses only trials the search never saw, and compares configs that differ only by the culprit	unchecked
+2026-12-30T08:53:40Z	config-mixes	add	77d3ee9	08df8c716bb5d201	Switching one change on moves that part of the config from good to bad and nothing else	unchecked
+2026-12-30T08:53:40Z	config-secrets	add	77d3ee9	08df8c716bb5d201	No secret value is accepted in a config file or shown in a description	unchecked
+2026-12-30T08:53:40Z	stats-values	add	77d3ee9	23260b8946962277	Fisher's test and both intervals give published values	unchecked
+2026-12-30T08:53:41Z	bench-scores	add	77d3ee9	4aaae2fef6c7da85	Naming half of a pair is wrong, a false accusation is a mistake, and a miss of either goal is reported	unchecked
+2026-12-30T08:53:41Z	scripted-truth	add	77d3ee9	41dc9ea5edafcdf1	The scripted agent in a container does what its config alone predicts	unchecked
+2026-12-30T08:53:41Z	report-true	add	77d3ee9	a0897c59713432af	The counts on the report equal those of the verdict, and no label can add code to the page	unchecked
+2026-12-30T08:53:42Z	run-folder	add	77d3ee9	9e4ceba87c3af950	A run folder accepts only the configs, tasks and limits it was made for	unchecked
+2026-12-30T08:53:49Z	runner-grades	run	77d3ee9	77a4f538bb835714	exit 0, 0.4 s	holds
+2026-12-30T08:53:49Z	runner-caps	run	77d3ee9	7378ea89af93e663	exit 0, 0.4 s	holds
+2026-12-30T08:53:49Z	runner-cache	run	77d3ee9	7378ea89af93e663	exit 0, 0.4 s	holds
+2026-12-30T08:54:00Z	runner-grades	mutate	77d3ee9	77a4f538bb835714	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/runner-grades.txt	killed 2 of 2
+2026-12-30T08:54:00Z	runner-caps	mutate	77d3ee9	7378ea89af93e663	killed 4, survived 0, invalid 0. 4 planted. Report in verify/mutation/runner-caps.txt	killed 4 of 4
+2026-12-30T08:54:01Z	runner-cache	mutate	77d3ee9	7378ea89af93e663	killed 6, survived 0, invalid 0. 6 planted. Report in verify/mutation/runner-cache.txt	killed 6 of 6
+2026-12-30T08:54:01Z	search-crashes	run	77d3ee9	2e9a499706e2a933	exit 0, 0.4 s	holds
+2026-12-30T08:54:01Z	search-confirm	run	77d3ee9	2e9a499706e2a933	exit 0, 0.4 s	holds
+2026-12-30T08:54:01Z	config-mixes	run	77d3ee9	08df8c716bb5d201	exit 0, 0.3 s	holds
+2026-12-30T08:54:07Z	config-mixes	mutate	77d3ee9	08df8c716bb5d201	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/config-mixes.txt	killed 1 of 1
+2026-12-30T08:54:07Z	config-secrets	run	77d3ee9	08df8c716bb5d201	exit 0, 0.4 s	holds
+2026-12-30T08:54:11Z	search-crashes	mutate	77d3ee9	2e9a499706e2a933	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/search-crashes.txt	killed 2 of 2
+2026-12-30T08:54:11Z	search-confirm	mutate	77d3ee9	2e9a499706e2a933	killed 3, survived 0, invalid 0. 3 planted. Report in verify/mutation/search-confirm.txt	killed 3 of 3
+2026-12-30T08:54:12Z	stats-values	run	77d3ee9	23260b8946962277	exit 0, 0.3 s	holds
+2026-12-30T08:54:12Z	bench-scores	run	77d3ee9	4aaae2fef6c7da85	exit 0, 2.3 s	holds
+2026-12-30T08:54:15Z	config-secrets	mutate	77d3ee9	08df8c716bb5d201	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/config-secrets.txt	killed 2 of 2
+2026-12-30T08:54:19Z	stats-values	mutate	77d3ee9	23260b8946962277	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/stats-values.txt	killed 2 of 2
+2026-12-30T08:54:20Z	report-true	run	77d3ee9	a0897c59713432af	exit 0, 0.7 s	holds
+2026-12-30T08:54:16Z	scripted-truth	run	77d3ee9	41dc9ea5edafcdf1	exit 0, 4.4 s	holds
+2026-12-30T08:54:30Z	report-true	mutate	77d3ee9	a0897c59713432af	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/report-true.txt	killed 2 of 2
+2026-12-30T08:54:31Z	bench-scores	mutate	77d3ee9	4aaae2fef6c7da85	killed 7, survived 0, invalid 0. 7 planted. Report in verify/mutation/bench-scores.txt	killed 7 of 7
+2026-12-30T08:54:31Z	run-folder	run	77d3ee9	9e4ceba87c3af950	exit 0, 0.7 s	holds
+2026-12-30T08:54:37Z	run-folder	mutate	77d3ee9	9e4ceba87c3af950	killed 1, survived 0, invalid 0. 1 planted. Report in verify/mutation/run-folder.txt	killed 1 of 1
+2026-12-30T08:54:45Z	scripted-truth	mutate	77d3ee9	41dc9ea5edafcdf1	killed 2, survived 0, invalid 0. 2 planted. Report in verify/mutation/scripted-truth.txt	killed 2 of 2

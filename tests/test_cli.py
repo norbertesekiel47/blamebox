@@ -147,7 +147,16 @@ def test_crashes_are_reported_and_blamed(
     source = (tmp_path / "report.html").read_text()
     assert "<DockerError>" not in source  # an exception name is data, never markup
     assert "&lt;DockerError&gt;" in source
-    assert "the agent crashes instead of finishing" in Page(source).text
+    text = Page(source).text
+    assert "the agent crashes instead of finishing" in text
+    # The page answers one question. Every trial with the change crashed, and none without it.
+    log = [json.loads(line) for line in (tmp_path / "results.jsonl").read_text().splitlines()]
+    crashed = sum(line["event"] == "start" and line["config"] >> 5 & 1 for line in log)
+    healthy = len(log) // 2 - crashed
+    assert f"With it 0 of {crashed} finished" in text
+    assert f"Without it {healthy} of {healthy} finished" in text
+    sure = json.loads((tmp_path / "verdict.json").read_text())["probability"]
+    assert f'{100 * sure:.0f}% MCP server "docs-search"' in text
 
 
 def test_no_secret_reaches_the_terminal_or_the_files(
@@ -177,7 +186,7 @@ def test_a_label_cannot_break_the_page(fake: Fake, tmp_path: Path) -> None:
         (folder / "prompt.md").write_text(f"# {evil}\n\nas few commands as possible {name}\n")
         (tmp_path / f"{name}.yaml").write_text(
             f"import_path: blamebox.scripted:ScriptedAgent\nprompt: {name}/prompt.md\n"
-            f"model: {name}\nsettings: {{tasks_dir: bench/tasks, "
+            f"model: same\nsettings: {{effort: {name}, tasks_dir: bench/tasks, "
             f'weakness: {{either: ["possible bad"]}}}}\n'
         )
     configs = {name: str(tmp_path / f"{name}.yaml") for name in ("good", "bad")}
@@ -185,6 +194,7 @@ def test_a_label_cannot_break_the_page(fake: Fake, tmp_path: Path) -> None:
     source = (tmp_path / "run" / "report.html").read_text()
     assert Page(source).scripts == 3  # two of data and the page's own code
     assert evil not in source
+    assert "Good plus \\u003c/script" in source  # the name of a mix, inside the page's data
 
 
 def test_report_can_be_written_while_a_run_is_going(

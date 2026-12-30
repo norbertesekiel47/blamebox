@@ -67,15 +67,17 @@ h1 b { font-weight: 600; color: var(--blame); }
 .bank .guilty b { grid-area: 1 / 2; font-size: 28px; line-height: 1.15; color: var(--ink); font-weight: 600; text-align: left; }
 .bank .guilty .what { grid-area: 2 / 1 / 3 / 3; align-self: end; }
 .bank .guilty .what strong { font-size: 18px; }
-.readout { display: grid; grid-template-columns: 1fr minmax(160px, 34%) auto; gap: 0 20px; align-items: center;
+.readout { display: grid; grid-template-columns: 1fr 1.25fr; gap: 12px 40px; align-items: center;
   margin-top: 8px; padding: 12px 16px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); }
-.readout p { grid-row: 1 / 3; margin: 0; color: var(--soft); }
+.readout p { margin: 0; color: var(--soft); }
 .readout p strong { display: block; font-weight: 600; color: var(--ink); }
-.readout output { font-size: 24px; line-height: 1.2; font-weight: 600; min-width: 2.4em; align-self: end; font-variant-numeric: tabular-nums; }
-.readout small { grid-area: 2 / 3; align-self: start; font-size: 13px; color: var(--soft); }
-.meter { grid-row: 1 / 3; height: 12px; border-radius: 6px; background: var(--line); overflow: hidden; }
-.meter i { display: block; height: 100%; border-radius: 6px; background: var(--fail); transition: width .45s cubic-bezier(.3, 0, .2, 1), background .3s; }
-.meter .fine { background: var(--pass); }
+.readout ul { list-style: none; margin: 0; padding: 0; } .readout ul:empty { display: none; }
+.readout li { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(60px, 1fr) 8.4em; gap: 14px; align-items: center;
+  padding: 3px 0; opacity: .45; transition: opacity .2s; }
+.readout li.now { opacity: 1; }
+.readout li b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.meter { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: 5px; background: var(--pass); } .bad .meter i { background: var(--fail); }
 
 section { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
   padding: 24px; margin-top: 16px; }
@@ -128,11 +130,11 @@ polyline.s0 { stroke: var(--blame); stroke-width: 2.5; }
 polyline.s1 { stroke: var(--ink); stroke-width: 1.5; } polyline.s2 { stroke: var(--s3); stroke-width: 1.5; }
 .tip { fill: var(--blame); stroke: var(--card); stroke-width: 2; }
 figcaption { text-align: center; font-size: 14px; color: var(--soft); }
-.tooltip { position: absolute; top: 44px; min-width: 200px; max-width: 340px; padding: 10px 12px;
-  background: var(--card); border: 1px solid var(--line); border-radius: 8px; font-size: 14px;
-  box-shadow: 0 6px 20px rgb(0 0 0 / .14); pointer-events: none; }
-.tooltip div { display: grid; grid-template-columns: 18px 44px 1fr; gap: 8px; align-items: center; }
-.tooltip strong { font-weight: 600; } .tooltip span { color: var(--soft); }
+.when { margin: 0; } .when b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.chances { list-style: none; margin: 4px 0 12px; padding: 0; display: grid; grid-template-columns: 1.3fr 1fr; gap: 2px 24px; font-size: 14px; }
+.chances li { display: grid; grid-template-columns: 18px 2.8em 1fr; gap: 8px; align-items: baseline; }
+.chances .stroke { align-self: center; } .chances span { color: var(--soft); }
+.chances b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
 
 .scroll { overflow-x: auto; margin: 0 -24px; padding: 0 24px;
   /* A shadow on each side that still has something to scroll to. */
@@ -156,6 +158,7 @@ details .scroll { margin-top: 12px; }
 .matrix th:first-child { position: sticky; left: 0; z-index: 1; background: var(--card); padding: 0; width: 1%;
   /* The scrolling box has a margin inside it. Without this the marks show through there. */
   box-shadow: -24px 0 0 var(--card); }
+.matrix .now th, .matrix .now td { background: var(--blame-wash); }
 .mix { display: flex; align-items: center; gap: 10px; padding: 5px 12px 5px 0; }
 .mix .name { white-space: nowrap; margin-right: auto; } thead .mix { align-items: end; }
 .mix .score { width: 4.1em; color: var(--soft); }
@@ -168,7 +171,7 @@ details .scroll { margin-top: 12px; }
 .group strong { font-weight: 600; color: var(--ink); margin-right: 8px; }
 .marks { display: flex; flex-wrap: wrap; gap: 3px; min-width: 36px; justify-content: center; align-items: center; }
 .check { display: flex; flex-wrap: wrap; gap: 3px; padding: 3px; border-radius: 6px; background: var(--page);
-  box-shadow: inset 0 0 0 1px var(--line); }
+  box-shadow: inset 0 0 0 1px var(--quiet); }
 .mark { position: relative; display: inline-block; flex: none; width: 13px; height: 13px; border-radius: 3px; }
 .mark.pass { background: var(--pass); border-radius: 50%; }
 .mark.fail { background: var(--fail); }
@@ -210,9 +213,9 @@ footer { margin-top: 24px; font-size: 14px; color: var(--soft); }
   .bank .guilty b { grid-area: 1 / 3; font-size: 20px; text-align: right; }
   .bank .guilty .what { grid-area: 1 / 2; } .bank .guilty .what strong { font-size: 16px; }
   .bank .guilty .what span:first-child { display: none; }
-  .readout { grid-template-columns: 1fr auto; gap: 4px 16px; margin: 0; border: 0; background: none; font-size: 15px; }
-  .readout p { grid-area: 1 / 1 / 2 / 3; } .readout .meter { grid-area: 2 / 1; } .readout output { grid-area: 2 / 2; text-align: right; }
-  .readout small { grid-area: 3 / 1 / 4 / 3; }
+  .readout { grid-template-columns: 1fr; gap: 8px; margin: 0; padding: 12px 14px; border: 0; background: none; font-size: 15px; }
+  .readout li { grid-template-columns: 9.1em 1fr 7.8em; gap: 10px; font-size: 14px; white-space: nowrap; }
+  .chances { grid-template-columns: 1fr; }
   .duel li { grid-template-columns: auto 1fr auto; } .duel .switches { grid-area: 2 / 2 / 3 / 4; margin-left: -2px; }
   .chart .wide { display: none; } .chart .narrow { display: block; }
   .switches i { width: 11px; height: 20px; margin: 0 2px; border-radius: 3px; }
@@ -241,68 +244,46 @@ footer { margin-top: 24px; font-size: 14px; color: var(--soft); }
 </main>
 <script>
 {
-  const bench = document.querySelector(".bench"), said = bench.querySelector(".said");
-  const { shown, expected, ran } = JSON.parse(bench.querySelector("script").textContent);
-  const keys = [...bench.querySelectorAll("button")], fill = bench.querySelector(".meter i");
-  const middle = (expected[0] + Math.min(...expected)) / 2;
-  let waiting = [];
+  const bench = document.querySelector(".bench"), bars = bench.querySelectorAll(".readout li");
+  const { shown, ran, broken } = JSON.parse(bench.querySelector("script").textContent);
+  const keys = [...bench.querySelectorAll("button")];
   const set = (mix) => {
     for (const key of keys) key.setAttribute("aria-pressed", String(Boolean(mix >> key.dataset.bit & 1)));
-    said.textContent = ran[mix] || "This mix never ran.";
-    fill.style.width = expected[mix] + "%"; fill.classList.toggle("fine", expected[mix] > middle);
-    bench.querySelector("output").textContent = expected[mix] + "%";
+    bench.querySelector(".said").textContent = ran[mix] || "This mix never ran.";
+    bars.forEach((bar, i) => bar.classList.toggle("now", String(i) === broken[mix]));
+    for (const row of document.querySelectorAll(".matrix [data-mix]")) row.classList.toggle("now", row.dataset.mix === String(mix));
   };
   const now = () => keys.reduce((mix, key) => mix | (key.getAttribute("aria-pressed") === "true") << key.dataset.bit, 0);
-  for (const key of keys) key.addEventListener("click", () => {
-    waiting.forEach(clearTimeout); waiting = []; set(now() ^ 1 << key.dataset.bit);
-  });
+  for (const key of keys) key.addEventListener("click", () => set(now() ^ 1 << key.dataset.bit));
   set(shown);
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    // Start from the good config and switch the changes on one by one, to show which one hurts.
-    const order = keys.map((key) => key.dataset.bit).filter((bit) => shown >> bit & 1), gap = order.length > 2 ? 160 : 650;
-    set(0);
-    order.forEach((_, n) => waiting.push(setTimeout(
-      () => set(order.slice(0, n + 1).reduce((mix, i) => mix | 1 << i, 0)), 700 + n * gap)));
-  }
 }
 for (const chart of document.querySelectorAll(".chart")) {
-  const data = JSON.parse(chart.querySelector("script").textContent);
-  const box = chart.querySelector(".tooltip");
-  let index = data.trials.length - 1;
+  const data = JSON.parse(chart.querySelector("script").textContent), last = data.trials.length - 1;
+  const chances = chart.querySelectorAll(".chances b");
+  let index = last;
   const drawing = () => [...chart.querySelectorAll("svg")].find((svg) => svg.clientWidth > 0);
   const places = (svg) => svg.dataset.x.split(" ").map(Number);
-  const show = () => {
+  const show = (visible) => {
     const svg = drawing(), cursor = svg.querySelector(".cursor"), at = places(svg)[index];
     cursor.setAttribute("x1", at); cursor.setAttribute("x2", at);
-    cursor.setAttribute("visibility", "visible");
-    box.replaceChildren("After " + data.trials[index] + " trials");
-    data.names.forEach((name, i) => {
-      const row = document.createElement("div"), key = document.createElement("i");
-      const value = document.createElement("strong"), label = document.createElement("span");
-      key.className = "stroke s" + i; value.textContent = data.p[index][i]; label.textContent = name;
-      row.append(key, value, label); box.append(row);
-    });
-    box.hidden = false;
-    const x = at * svg.clientWidth / svg.viewBox.baseVal.width, room = chart.clientWidth - box.offsetWidth;
-    box.style.left = Math.max(0, Math.min(room, x > box.offsetWidth + 60 ? x - box.offsetWidth - 14 : x + 14)) + "px";
+    cursor.setAttribute("visibility", visible ? "visible" : "hidden");
+    chart.querySelector(".when b").textContent = data.trials[index];
+    chances.forEach((chance, i) => { chance.textContent = data.p[index][i]; });
   };
-  const hide = () => {
-    box.hidden = true;
-    chart.querySelectorAll(".cursor").forEach((cursor) => cursor.setAttribute("visibility", "hidden"));
-  };
+  const reset = () => { index = last; show(false); };
   chart.addEventListener("pointermove", (event) => {
     const svg = drawing(), frame = svg.getBoundingClientRect(), xs = places(svg);
     const at = (event.clientX - frame.left) * svg.viewBox.baseVal.width / frame.width;
     index = xs.reduce((best, x, i) => Math.abs(x - at) < Math.abs(xs[best] - at) ? i : best, 0);
-    show();
+    show(true);
   });
-  chart.addEventListener("pointerleave", hide);
-  chart.addEventListener("focus", show); chart.addEventListener("blur", hide);
+  chart.addEventListener("pointerleave", reset);
+  chart.addEventListener("focus", () => show(true)); chart.addEventListener("blur", reset);
   chart.addEventListener("keydown", (event) => {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
     if (!step) return;
     event.preventDefault();
-    index = Math.max(0, Math.min(data.trials.length - 1, index + step)); show();
+    index = Math.max(0, Math.min(last, index + step)); show(true);
   });
 }
 </script>

@@ -1,0 +1,46 @@
+# made by 100x verify mutate
+# command: uv run pytest -q tests/test_scripted.py
+# defect: src/blamebox/scripted.py:101 edit: rolls other dice for a rerun after a crash
+# exit: 1
+# digest: 1303d4078e405a7c
+FAIL  scripted-truth. a planted defect made the check fail at src/blamebox/scripted.py:101: edit: rolls other dice for a rerun after a crash (exit 1)
+F...........                                                             [100%]
+=================================== FAILURES ===================================
+________ test_what_the_agent_does_is_what_its_config_says[one-a-skill] _________
+
+tmp_path = PosixPath('<tmp>/pytest-of-norbertesekiel/pytest-1221/test_what_the_agent_does_is_wh0')
+case = Plant(name='one, a skill', weakness={'either': ['if the diff touches more than one file']}, truth=Explanation(kind=<Kind.ONE: 'one'>, changes=(3,)))
+
+    @pytest.mark.parametrize("case", PLAN.cases, ids=lambda c: c.folder)
+    def test_what_the_agent_does_is_what_its_config_says(tmp_path: Path, case: Any) -> None:
+        seen = set()
+        for config in (0, 63, *(1 << i for i in range(6)), 0b000101):
+            for phase, again in (("search", ""), ("confirm", "-again2")):
+                launch = Launch(
+                    f"bbabc123-{phase}-c{config}-config-layers-r1{again}",
+                    *("key", phase, 1, config, "config-layers", 1),
+                )
+                did = run_agent(tmp_path / launch.id, config, launch, case.weakness)
+                built = mix(GOOD, BAD, CHANGES, config)
+                built.settings["weakness"] = case.weakness
+>               assert did is predict(built, launch.cell)
+E               AssertionError: assert False is True
+E                +  where True = predict(Mix(agent=None, import_path='blamebox.scripted:ScriptedAgent', version='1.4', model='scripted/small-1', prompt='You fi...rt': 'medium', 'tasks_dir': 'bench/tasks', 'weakness': {'either': ['if the diff touches more than one file']}}, env={}), 'confirm-c8-config-layers-r1')
+E                +    where 'confirm-c8-config-layers-r1' = Launch(id='bbabc123-confirm-c8-config-layers-r1-again2', key='key', phase='confirm', batch=1, config=8, task='config-layers', repeat=1).cell
+
+tests/test_scripted.py:71: AssertionError
+------------------------------ Captured log call -------------------------------
+DEBUG    harbor.utils.logger.harbor.agents.base:base.py:276 Agent 'scripted' does not declare an options_model; leftover kwargs are ignored
+DEBUG    harbor.utils.logger.harbor.agents.base:base.py:276 Agent 'scripted' does not declare an options_model; leftover kwargs are ignored
+DEBUG    harbor.utils.logger.harbor.agents.base:base.py:276 Agent 'scripted' does not declare an options_model; leftover kwargs are ignored
+DEBUG    harbor.utils.logger.harbor.agents.base:base.py:276 Agent 'scripted' does not declare an options_model; leftover kwargs are ignored
+DEBUG    harbor.utils.logger.harbor.agents.base:base.py:276 Agent 'scripted' does not declare an options_model; leftover kwargs are ignored
+DEBUG    harbor.utils.logger.harbor.agents.base:base.py:276 Agent 'scripted' does not declare an options_model; leftover kwargs are ignored
+DEBUG    harbor.utils.logger.harbor.agents.base:base.py:276 Agent 'scripted' does not declare an options_model; leftover kwargs are ignored
+DEBUG    harbor.utils.logger.harbor.agents.base:base.py:276 Agent 'scripted' does not declare an options_model; leftover kwargs are ignored
+DEBUG    harbor.utils.logger.harbor.agents.base:base.py:276 Agent 'scripted' does not declare an options_model; leftover kwargs are ignored
+DEBUG    harbor.utils.logger.harbor.agents.base:base.py:276 Agent 'scripted' does not declare an options_model; leftover kwargs are ignored
+DEBUG    harbor.utils.logger.harbor.agents.base:base.py:276 Agent 'scripted' does not declare an options_model; leftover kwargs are ignored
+DEBUG    harbor.utils.logger.harbor.agents.base:base.py:276 Agent 'scripted' does not declare an options_model; leftover kwargs are ignored
+=========================== short test summary info ============================
+FAILED tests/test_scripted.py::test_what_the_agent_does_is_what_its_config_says[one-a-skill]

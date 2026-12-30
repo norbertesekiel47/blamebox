@@ -231,15 +231,6 @@ def infer(history: Sequence[Trial], settings: Settings) -> Belief:
     return Belief(probability, row_probability, dict(zip(LEVELS, rates, strict=True)), odds)
 
 
-def expected_pass_rate(belief: Belief, settings: Settings) -> Floats:
-    """How often each config should pass, over all tasks, given everything seen so far."""
-    strength = build_space(settings.changes).strength
-    rate = np.zeros(strength.shape[1])
-    for level in LEVELS:
-        rate += (belief.row_probability * belief.pass_rate[level].mean(1)) @ (strength == level)
-    return rate
-
-
 def decide(history: Sequence[Trial], belief: Belief, settings: Settings) -> Verdict | None:
     """A verdict if the search is over, None if it should go on."""
     s, explanations = settings, build_space(settings.changes).explanations
@@ -377,7 +368,6 @@ __all__ = [
     "Verdict",
     "choose",
     "decide",
-    "expected_pass_rate",
     "infer",
     "information",
     "next_step",

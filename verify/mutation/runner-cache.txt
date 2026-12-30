@@ -1,0 +1,21 @@
+$ uv run pytest -q tests/test_runner.py -k 'killed or cut_short or cached or share_one or edited'
+mutate runner-cache
+files src/blamebox/runner.py
+planted 6 edits from the list you wrote.
+killed    6. The check failed on a planted defect.
+survived  0. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     6 of 6 caught of the defects that ran, 100%.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  killed    src/blamebox/runner.py:195  edit: does not charge for trials a crash cut off. exit 1
+  killed    src/blamebox/runner.py:215  edit: never finds a finished trial again. exit 1
+  killed    src/blamebox/runner.py:200  edit: reuses search trials to confirm. exit 1
+  killed    src/blamebox/runner.py:200  edit: reuses results after a task was edited. exit 1
+  killed    src/blamebox/runner.py:91  edit: writes after a line that was cut short. exit 1
+  killed    src/blamebox/runner.py:84  edit: lets two runs share a folder. exit 1

@@ -1,0 +1,22 @@
+$ uv run pytest -q tests/test_benchmark.py
+mutate bench-scores
+files src/blamebox/simbench.py, src/blamebox/worlds.py, src/blamebox/methods.py
+planted 7 edits from the list you wrote.
+killed    7. The check failed on a planted defect.
+survived  0. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     7 of 7 caught of the defects that ran, 100%.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  killed    src/blamebox/simbench.py:103  edit: counts half a pair as right. exit 1
+  killed    src/blamebox/simbench.py:235  edit: does not count a false accusation as a mistake. exit 1
+  killed    src/blamebox/simbench.py:139  edit: reads the small budgets off the wrong part of a run. exit 1
+  killed    src/blamebox/worlds.py:96  edit: lets a method overspend. exit 1
+  killed    src/blamebox/worlds.py:132  edit: an only-together pair is broken by one member. exit 1
+  killed    src/blamebox/methods.py:165  edit: delta debugging gives up before splitting further. exit 1
+  killed    src/blamebox/simbench.py:115  edit: confirms a name with the trials that led to it. exit 1

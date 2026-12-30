@@ -81,6 +81,43 @@ def test_a_dearer_trial_raises_what_is_set_aside_for_the_next(tmp_path: Path) ->
     assert len(done) == 1  # 0.5 spent, 0.5 set aside, and another 0.5 does not fit in 1.2
 
 
+def test_no_order_of_starts_and_ends_breaks_a_cap() -> None:
+    """Visits every state a small budget can reach. Costs are in cents, so sums are exact.
+
+    The dollar cap can only be passed by what a trial costs beyond the amount set aside for it.
+    """
+    trials, dollars = 7, 12
+    # Trials started, cents spent, cents set aside per trial in flight, estimate, cents beyond it.
+    State = tuple[int, int, tuple[int, ...], int, int]
+    start: State = (0, 0, (), 2, 0)
+    seen, todo = {start}, [start]
+    while todo:
+        used, spent, flying, estimate, beyond = todo.pop()
+        assert used <= trials
+        assert spent + sum(flying) <= dollars + beyond
+        following: list[State] = []
+        budget = Budget(trials, dollars, estimate, used, spent, len(flying))
+        fits = spent + (len(flying) + 1) * estimate <= dollars
+        assert (budget.take() is None) == (used < trials and fits)
+        if used < trials and fits:
+            following.append((budget.trials, spent, (*flying, estimate), estimate, beyond))
+        for ending, aside in enumerate(flying):
+            others = flying[:ending] + flying[ending + 1 :]
+            for cost in (None, 0, 1, 2, 3, 5):
+                budget = Budget(trials, dollars, estimate, used, spent, len(flying))
+                charged = int(budget.settle(cost))
+                assert charged == (estimate if cost is None else cost)
+                assert budget.in_flight == len(others)
+                over = beyond + max(0, charged - aside)
+                after = int(budget.spent), others, int(budget.dollars_per_trial), over
+                following.append((used, *after))
+        for state in following:
+            if state not in seen:
+                seen.add(state)
+                todo.append(state)
+    assert len(seen) > 1000
+
+
 def test_an_unknown_cost_is_charged_at_the_estimate(tmp_path: Path) -> None:
     runner = make(tmp_path, Agent(cost=None), each=0.2)
     [trial] = asyncio.run(runner.batch("search", [(0, 0)]))
