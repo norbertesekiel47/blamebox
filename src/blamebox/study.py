@@ -162,8 +162,8 @@ async def find(
     raw: dict[str, Any], cases: Sequence[Planted], out: Path, max_dollars: float
 ) -> list[dict[str, Any]]:
     rows = []
-    for case in cases:
-        for seed in raw["search"]["seeds"]:
+    for seed in raw["search"]["seeds"]:  # so that a study cut short has seen every case
+        for case in cases:
             study, folder = replace(case.study, seed=seed), out / f"{case.name}-{seed}"
             others = spent(out, study.dollars_per_trial) - spent(folder, study.dollars_per_trial)
             if others + study.max_dollars > max_dollars:
@@ -185,6 +185,7 @@ def summary(folder: Path) -> dict[str, Any]:
     saved = json.loads((folder / "verdict.json").read_text())
     return {
         "answer": saved["text"],
+        "headline": saved["standing"],
         "confirmation": saved["confirmation_result"],
         "trials": saved["trials"],
         "dollars": round(saved["dollars"], 2),

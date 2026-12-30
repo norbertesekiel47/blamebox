@@ -104,13 +104,13 @@ def test_a_second_call_pays_nothing_and_says_the_same(launched: list[str], tmp_p
 def test_the_dollar_limit_covers_both_parts(launched: list[str], tmp_path: Path) -> None:
     out = tmp_path / "study"
     run("truth", out, "--repeats", "1")
-    after_truth = spent(out, 0.03)
+    after_truth = spent(out, 0.005)
     assert after_truth == pytest.approx(0.01 * len(launched))
     with pytest.raises(ConfigError, match="does not fit"):
-        run("search", out, dollars=str(after_truth + 4.99))
+        run("search", out, dollars=str(after_truth + 1.99))
     with pytest.raises(ConfigError, match="dollar budget used up"):
         run("truth", out, dollars=str(after_truth + 0.5))
-    assert spent(out, 0.03) <= after_truth + 0.5
+    assert spent(out, 0.005) <= after_truth + 0.5
 
 
 def test_the_dollar_limit_has_no_default(launched: list[str], tmp_path: Path) -> None:

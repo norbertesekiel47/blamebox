@@ -1,0 +1,240 @@
+{"event": "start", "id": "bb372b13-truth-c0-audit-log-r0", "key": "a133a3f2c971af80e43791fc8a34ca12e2979bbb04f8af15985b51679bc94866", "phase": "truth", "batch": 1, "config": 0, "task": "audit-log", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c0-audit-log-r0", "passed": true, "cost": 0.00210062, "exceptions": [], "seconds": 27.0}
+{"event": "start", "id": "bb372b13-truth-c1-audit-log-r0", "key": "c004431817f5129f591f9b16aaa1b194aa29592d9ae17bebeb871dc30c844b98", "phase": "truth", "batch": 1, "config": 1, "task": "audit-log", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c2-audit-log-r0", "key": "9eb2c232916fad2d11d33b366c0d9ccbd2d99864456fee65e7113581ec6855ab", "phase": "truth", "batch": 1, "config": 2, "task": "audit-log", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c3-audit-log-r0", "key": "a43b37e1570f20cfd047377e5ae54b540ee803192a5f72844de83d33b90d8489", "phase": "truth", "batch": 1, "config": 3, "task": "audit-log", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c1-audit-log-r0", "passed": false, "cost": 0.00178716, "exceptions": [], "seconds": 48.3}
+{"event": "end", "id": "bb372b13-truth-c3-audit-log-r0", "passed": true, "cost": 0.0012541050000000002, "exceptions": [], "seconds": 43.1}
+{"event": "end", "id": "bb372b13-truth-c2-audit-log-r0", "passed": true, "cost": 0.0017773550000000002, "exceptions": [], "seconds": 45.1}
+{"event": "start", "id": "bb372b13-truth-c4-audit-log-r0", "key": "69e74b975bd7b1f9fc27bfd793037d9d7c3b8a50deb04202c67c35a1757fa308", "phase": "truth", "batch": 2, "config": 4, "task": "audit-log", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c5-audit-log-r0", "key": "562a84b764d63a852c847a369578f4f81f1b33e6a8a3ccffb2bc26c7336170f3", "phase": "truth", "batch": 2, "config": 5, "task": "audit-log", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c6-audit-log-r0", "key": "5c5a14bb0db249e3082ff70e9b87506d1a06a8b809da7a75663958efc482ff36", "phase": "truth", "batch": 2, "config": 6, "task": "audit-log", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c7-audit-log-r0", "key": "6031d05547ec86991e919d0075fc7c9f30a83a90f30eb3a519d5426e51b2dcdd", "phase": "truth", "batch": 2, "config": 7, "task": "audit-log", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c4-audit-log-r0", "passed": true, "cost": 0.000969755, "exceptions": ["NonZeroAgentExitCodeError"], "seconds": 41.7}
+{"event": "end", "id": "bb372b13-truth-c5-audit-log-r0", "passed": true, "cost": 0.002123125, "exceptions": [], "seconds": 43.2}
+{"event": "end", "id": "bb372b13-truth-c6-audit-log-r0", "passed": true, "cost": 0.00202969, "exceptions": [], "seconds": 43.7}
+{"event": "end", "id": "bb372b13-truth-c7-audit-log-r0", "passed": true, "cost": 0.0016194500000000001, "exceptions": [], "seconds": 54.8}
+{"event": "start", "id": "bb372b13-truth-c8-audit-log-r0", "key": "59454797f68a67b0a384cb60edfa9322eaf1a09a550fb4565e99a1730c88b48b", "phase": "truth", "batch": 3, "config": 8, "task": "audit-log", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c9-audit-log-r0", "key": "96870d23fd57f20d3d322d2189394d460f4c72d1f9b9f6c4d3037f69d7c570de", "phase": "truth", "batch": 3, "config": 9, "task": "audit-log", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c0-customer-list-r0", "key": "53739e8c6b054ed91a384d3b0f177f930015008c688226a195b8c2e9e5dad431", "phase": "truth", "batch": 3, "config": 0, "task": "customer-list", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c1-customer-list-r0", "key": "1fe7e4b4edba31ea5c90ca0093c1bb28e81fe1f9e6cb67a1d7347e71e53638b4", "phase": "truth", "batch": 3, "config": 1, "task": "customer-list", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c9-audit-log-r0", "passed": true, "cost": 0.0019194899999999998, "exceptions": [], "seconds": 38.1}
+{"event": "end", "id": "bb372b13-truth-c8-audit-log-r0", "passed": false, "cost": 0.002367165, "exceptions": [], "seconds": 47.9}
+{"event": "end", "id": "bb372b13-truth-c0-customer-list-r0", "passed": true, "cost": 0.003168935, "exceptions": [], "seconds": 45.8}
+{"event": "end", "id": "bb372b13-truth-c1-customer-list-r0", "passed": false, "cost": 0.002829795, "exceptions": [], "seconds": 43.6}
+{"event": "start", "id": "bb372b13-truth-c2-customer-list-r0", "key": "58dc011f99172e2691d44c1adf68d3ab5be3fd906c384748befd9a6b5eb0bd5a", "phase": "truth", "batch": 4, "config": 2, "task": "customer-list", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c3-customer-list-r0", "key": "2dd490cf61c148931655a961fd17f33acb4c21b6b8cf4dfe80f5be0fa1f7031e", "phase": "truth", "batch": 4, "config": 3, "task": "customer-list", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c4-customer-list-r0", "key": "20b31e564bce19d3e02575cadc29d36b7cfec9c758974c1ad7a239e359b36d9e", "phase": "truth", "batch": 4, "config": 4, "task": "customer-list", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c5-customer-list-r0", "key": "607ce107430e5cada6235172d6b620883078e00d0a78dba4cf8a3f71c5581639", "phase": "truth", "batch": 4, "config": 5, "task": "customer-list", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c2-customer-list-r0", "passed": false, "cost": 0.0021347550000000003, "exceptions": [], "seconds": 45.8}
+{"event": "end", "id": "bb372b13-truth-c4-customer-list-r0", "passed": false, "cost": 0.000617285, "exceptions": ["NonZeroAgentExitCodeError"], "seconds": 45.2}
+{"event": "end", "id": "bb372b13-truth-c3-customer-list-r0", "passed": false, "cost": 0.002205715, "exceptions": [], "seconds": 52.2}
+{"event": "end", "id": "bb372b13-truth-c5-customer-list-r0", "passed": false, "cost": 0.0032702649999999996, "exceptions": [], "seconds": 52.5}
+{"event": "start", "id": "bb372b13-truth-c6-customer-list-r0", "key": "cf4824fcb518f81ea12dc715744098f5b96db1557942112dac9617ae4f8ed5f2", "phase": "truth", "batch": 5, "config": 6, "task": "customer-list", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c7-customer-list-r0", "key": "22f76fad7c9650667c96193cb766869196831496d9565254272e3eda6cce2797", "phase": "truth", "batch": 5, "config": 7, "task": "customer-list", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c8-customer-list-r0", "key": "5bb12cbf0e06f1176689d9e69c324f1b5ae0b96001f2c8c8258c1b04d191b53b", "phase": "truth", "batch": 5, "config": 8, "task": "customer-list", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c9-customer-list-r0", "key": "aabe4533172dbd54b645b311dd8f6b954df286bb3ddb3f6f8910c0d167933232", "phase": "truth", "batch": 5, "config": 9, "task": "customer-list", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c6-customer-list-r0", "passed": true, "cost": 0.00297638, "exceptions": [], "seconds": 20.1}
+{"event": "end", "id": "bb372b13-truth-c7-customer-list-r0", "passed": true, "cost": 0.00299878, "exceptions": [], "seconds": 23.9}
+{"event": "end", "id": "bb372b13-truth-c8-customer-list-r0", "passed": true, "cost": 0.002944215, "exceptions": [], "seconds": 23.9}
+{"event": "end", "id": "bb372b13-truth-c9-customer-list-r0", "passed": true, "cost": 0.0033159299999999995, "exceptions": [], "seconds": 24.2}
+{"event": "start", "id": "bb372b13-truth-c0-due-dates-r0", "key": "71c1b0365339fd75a2200267c3180192c782cb4e94fe4db86738052fc83c0bcf", "phase": "truth", "batch": 6, "config": 0, "task": "due-dates", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c1-due-dates-r0", "key": "44b3524de2671bdf8ceb2e509fc7bd09e92d903309bb854edcc2db94ac34ced6", "phase": "truth", "batch": 6, "config": 1, "task": "due-dates", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c2-due-dates-r0", "key": "9b023f7c0afc7836410840ac36c8b23ba34385123902bbd7e2600457bd89cee9", "phase": "truth", "batch": 6, "config": 2, "task": "due-dates", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c3-due-dates-r0", "key": "a111ec7795937739afc778fca8e090eab6d9ba22e72a72701f6865cd64f9b51b", "phase": "truth", "batch": 6, "config": 3, "task": "due-dates", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c0-due-dates-r0", "passed": true, "cost": 0.0025350900000000003, "exceptions": [], "seconds": 20.1}
+{"event": "end", "id": "bb372b13-truth-c1-due-dates-r0", "passed": false, "cost": 0.00298836, "exceptions": [], "seconds": 24.1}
+{"event": "end", "id": "bb372b13-truth-c3-due-dates-r0", "passed": false, "cost": 0.0020503400000000003, "exceptions": [], "seconds": 24.4}
+{"event": "end", "id": "bb372b13-truth-c2-due-dates-r0", "passed": true, "cost": 0.002629455, "exceptions": [], "seconds": 25.0}
+{"event": "start", "id": "bb372b13-truth-c4-due-dates-r0", "key": "554e2944d0b3f7dbb3037cf2b16f1cd5aeaac0f2d6a7f6659f1ea93d36f224b8", "phase": "truth", "batch": 7, "config": 4, "task": "due-dates", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c5-due-dates-r0", "key": "e7e2a2cfd3908304affada02e536ef00803f5613f374d88cf69bce8842fddd42", "phase": "truth", "batch": 7, "config": 5, "task": "due-dates", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c6-due-dates-r0", "key": "02ab3d3620128b4d2e837baaef69c92cbc24bad89796bd950c487f4f13043b5d", "phase": "truth", "batch": 7, "config": 6, "task": "due-dates", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c7-due-dates-r0", "key": "a20bcaaaeafdf68c546e7df1e3b09409f15dd5ba4790c80270ad7b8a25eeebdf", "phase": "truth", "batch": 7, "config": 7, "task": "due-dates", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c4-due-dates-r0", "passed": false, "cost": 0.0007005049999999999, "exceptions": ["NonZeroAgentExitCodeError"], "seconds": 20.1}
+{"event": "end", "id": "bb372b13-truth-c7-due-dates-r0", "passed": true, "cost": 0.0024536750000000006, "exceptions": [], "seconds": 27.3}
+{"event": "end", "id": "bb372b13-truth-c6-due-dates-r0", "passed": true, "cost": 0.0028359250000000004, "exceptions": [], "seconds": 27.9}
+{"event": "end", "id": "bb372b13-truth-c5-due-dates-r0", "passed": true, "cost": 0.0031568299999999994, "exceptions": [], "seconds": 28.8}
+{"event": "start", "id": "bb372b13-truth-c8-due-dates-r0", "key": "5aed857d833551a9e17262ffed32ffed3beab2c6b838453c4ecfb9da550c01e5", "phase": "truth", "batch": 8, "config": 8, "task": "due-dates", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c9-due-dates-r0", "key": "041c4d0de0e630334482775dc595eb53632ece872bb7f1ede8d9a2530c9cd6a1", "phase": "truth", "batch": 8, "config": 9, "task": "due-dates", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c0-export-orders-r0", "key": "9aead22747e7a930ea8eb7d97fd1f71e74f72f8a4d37aa814c12e5a77767f113", "phase": "truth", "batch": 8, "config": 0, "task": "export-orders", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c1-export-orders-r0", "key": "7ec64f7ea5fd5e36d1ad67325f8eb46211f8fe812c62e2bf39678d462b880d6c", "phase": "truth", "batch": 8, "config": 1, "task": "export-orders", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c1-export-orders-r0", "passed": false, "cost": 0.002176515, "exceptions": [], "seconds": 18.6}
+{"event": "end", "id": "bb372b13-truth-c0-export-orders-r0", "passed": true, "cost": 0.00250876, "exceptions": [], "seconds": 19.4}
+{"event": "end", "id": "bb372b13-truth-c8-due-dates-r0", "passed": true, "cost": 0.002909725, "exceptions": [], "seconds": 20.7}
+{"event": "end", "id": "bb372b13-truth-c9-due-dates-r0", "passed": true, "cost": 0.002677995, "exceptions": [], "seconds": 20.8}
+{"event": "start", "id": "bb372b13-truth-c2-export-orders-r0", "key": "8bc5ab6b089326b20cba9a796ce3fc6668027a414c8cb1f427b0f8b954e5d1b3", "phase": "truth", "batch": 9, "config": 2, "task": "export-orders", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c3-export-orders-r0", "key": "43f7b6f6ccae2f6c533ff5103937b661c080dfd35efa7e9fdec52a20cc596e21", "phase": "truth", "batch": 9, "config": 3, "task": "export-orders", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c4-export-orders-r0", "key": "75ed832412c0693aea4394dd11f43292f7fd7ccd17633cbaa9510ed8e8c30dba", "phase": "truth", "batch": 9, "config": 4, "task": "export-orders", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c5-export-orders-r0", "key": "e0e38fc30d84a9df058656949bfb8d52e44a894880ad602fbeb4afbda563a201", "phase": "truth", "batch": 9, "config": 5, "task": "export-orders", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c2-export-orders-r0", "passed": false, "cost": 0.0019929450000000003, "exceptions": [], "seconds": 35.8}
+{"event": "end", "id": "bb372b13-truth-c4-export-orders-r0", "passed": true, "cost": 0.001344225, "exceptions": ["NonZeroAgentExitCodeError"], "seconds": 34.7}
+{"event": "end", "id": "bb372b13-truth-c5-export-orders-r0", "passed": false, "cost": 0.001989475, "exceptions": [], "seconds": 36.0}
+{"event": "end", "id": "bb372b13-truth-c3-export-orders-r0", "passed": true, "cost": 0.001923635, "exceptions": [], "seconds": 37.3}
+{"event": "start", "id": "bb372b13-truth-c6-export-orders-r0", "key": "045dc030cf3459414a715e313e388ddc1aaf1e513f0265aaedad65f7a15efc41", "phase": "truth", "batch": 10, "config": 6, "task": "export-orders", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c7-export-orders-r0", "key": "5c4b7e43dcf48018487d8d690610a1858ecb8c13e88ff90a3a6bc81e5f568a30", "phase": "truth", "batch": 10, "config": 7, "task": "export-orders", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c8-export-orders-r0", "key": "87e364859fe94d255c1b1f160fc5ae4cca932dfef4b04c195a48e1533b019230", "phase": "truth", "batch": 10, "config": 8, "task": "export-orders", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c9-export-orders-r0", "key": "cc72bf09b90ccaaad080c7a38b049bd253f0a8e44f72477e0d5dbf4114897f3d", "phase": "truth", "batch": 10, "config": 9, "task": "export-orders", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c6-export-orders-r0", "passed": true, "cost": 0.002701925, "exceptions": [], "seconds": 29.4}
+{"event": "end", "id": "bb372b13-truth-c7-export-orders-r0", "passed": true, "cost": 0.0025543099999999997, "exceptions": [], "seconds": 28.5}
+{"event": "end", "id": "bb372b13-truth-c8-export-orders-r0", "passed": true, "cost": 0.0028061099999999997, "exceptions": [], "seconds": 30.3}
+{"event": "end", "id": "bb372b13-truth-c9-export-orders-r0", "passed": true, "cost": 0.00353161, "exceptions": [], "seconds": 32.3}
+{"event": "start", "id": "bb372b13-truth-c0-export-refunds-r0", "key": "3845cb1d4d43f744d3225fb8fe3ef3e0b4183ff42df73ff5b6ff5bf8d944f5ca", "phase": "truth", "batch": 11, "config": 0, "task": "export-refunds", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c1-export-refunds-r0", "key": "5995b39b652a7c04c24e25d2a7b6c9fbd5432d299049d5e13945e566a3212bc9", "phase": "truth", "batch": 11, "config": 1, "task": "export-refunds", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c2-export-refunds-r0", "key": "5f70bfd697609f3984690c0d0f897905a11a4a24e90dec98192891e2dfe38c38", "phase": "truth", "batch": 11, "config": 2, "task": "export-refunds", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c3-export-refunds-r0", "key": "2c1ea5737f6565fb5d105e3a721f1f6c90daaf683191ebe6e6c4b33417b07840", "phase": "truth", "batch": 11, "config": 3, "task": "export-refunds", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c0-export-refunds-r0", "passed": true, "cost": 0.0024050350000000002, "exceptions": [], "seconds": 30.9}
+{"event": "end", "id": "bb372b13-truth-c1-export-refunds-r0", "passed": false, "cost": 0.002274205, "exceptions": [], "seconds": 34.6}
+{"event": "end", "id": "bb372b13-truth-c2-export-refunds-r0", "passed": false, "cost": 0.002209265, "exceptions": [], "seconds": 40.2}
+{"event": "end", "id": "bb372b13-truth-c3-export-refunds-r0", "passed": true, "cost": 0.0023390800000000003, "exceptions": [], "seconds": 43.5}
+{"event": "start", "id": "bb372b13-truth-c4-export-refunds-r0", "key": "0ea78f3e887969c91d9e11aaf16a3f1da3fa35635bdf2fd2a36fc2538831f905", "phase": "truth", "batch": 12, "config": 4, "task": "export-refunds", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c5-export-refunds-r0", "key": "513cdf55e878957bf9c680325d93a287d294d3e07fd1c198655e1f9962f6c5aa", "phase": "truth", "batch": 12, "config": 5, "task": "export-refunds", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c6-export-refunds-r0", "key": "920eca113d5cf6b9ad9df662f38d3a1492555c9b2fea3f03a3f3e17f3f669c7e", "phase": "truth", "batch": 12, "config": 6, "task": "export-refunds", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c7-export-refunds-r0", "key": "d72c93fe916f921f3805fc8aa5606bfef6a9ddab5571149b417e82d58302a4c9", "phase": "truth", "batch": 12, "config": 7, "task": "export-refunds", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c4-export-refunds-r0", "passed": true, "cost": 0.0013812149999999999, "exceptions": ["NonZeroAgentExitCodeError"], "seconds": 31.1}
+{"event": "end", "id": "bb372b13-truth-c7-export-refunds-r0", "passed": true, "cost": 0.00225375, "exceptions": [], "seconds": 42.2}
+{"event": "end", "id": "bb372b13-truth-c5-export-refunds-r0", "passed": true, "cost": 0.00334209, "exceptions": [], "seconds": 44.4}
+{"event": "end", "id": "bb372b13-truth-c6-export-refunds-r0", "passed": true, "cost": 0.0028371850000000003, "exceptions": [], "seconds": 44.8}
+{"event": "start", "id": "bb372b13-truth-c8-export-refunds-r0", "key": "f6d090f3b10c71464da0f32ed38464054db98ba0bb5c7b903a10fc4ab56da4a6", "phase": "truth", "batch": 13, "config": 8, "task": "export-refunds", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c9-export-refunds-r0", "key": "c72041d5098318c9c424700a4ea4ef8684ecb0a76f896d48a24e43ebecf2ac43", "phase": "truth", "batch": 13, "config": 9, "task": "export-refunds", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c0-export-stock-r0", "key": "833bcf6d0217e4d6df3f448bf99f8348fb916a21110ba09d5c1b1d720d2e5466", "phase": "truth", "batch": 13, "config": 0, "task": "export-stock", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c1-export-stock-r0", "key": "26440ea0dacb8f48970f81ae10f5408f786effff3f9cee62a2c6de12aa4bca64", "phase": "truth", "batch": 13, "config": 1, "task": "export-stock", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c8-export-refunds-r0", "passed": false, "cost": 0.00235513, "exceptions": [], "seconds": 33.3}
+{"event": "end", "id": "bb372b13-truth-c0-export-stock-r0", "passed": true, "cost": 0.0026666100000000002, "exceptions": [], "seconds": 31.9}
+{"event": "end", "id": "bb372b13-truth-c9-export-refunds-r0", "passed": true, "cost": 0.00287405, "exceptions": [], "seconds": 36.0}
+{"event": "end", "id": "bb372b13-truth-c1-export-stock-r0", "passed": true, "cost": 0.002693745, "exceptions": [], "seconds": 37.3}
+{"event": "start", "id": "bb372b13-truth-c2-export-stock-r0", "key": "75e7f8c5fbe92b0d202a8c414f48e1c52ae85aaa795b8edca1cb299dda7ca519", "phase": "truth", "batch": 14, "config": 2, "task": "export-stock", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c3-export-stock-r0", "key": "ee18f22eae84cbdc4492b874511e90deecd58338f5a3a080c3534df48d8ed477", "phase": "truth", "batch": 14, "config": 3, "task": "export-stock", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c4-export-stock-r0", "key": "c4821cfc1fba71695d3f4034d129d063311caa30cb3e7b82f1c7b532d3e09ec1", "phase": "truth", "batch": 14, "config": 4, "task": "export-stock", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c5-export-stock-r0", "key": "d15d3d9c9f64619879ca59662a02a5f55502dd3282c8afc638d3a7afff99f0b8", "phase": "truth", "batch": 14, "config": 5, "task": "export-stock", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c4-export-stock-r0", "passed": false, "cost": 0.000576565, "exceptions": ["NonZeroAgentExitCodeError"], "seconds": 29.9}
+{"event": "end", "id": "bb372b13-truth-c2-export-stock-r0", "passed": false, "cost": 0.002515845, "exceptions": [], "seconds": 32.3}
+{"event": "end", "id": "bb372b13-truth-c3-export-stock-r0", "passed": false, "cost": 0.002346725, "exceptions": [], "seconds": 32.8}
+{"event": "end", "id": "bb372b13-truth-c5-export-stock-r0", "passed": true, "cost": 0.0032458549999999997, "exceptions": [], "seconds": 40.1}
+{"event": "start", "id": "bb372b13-truth-c6-export-stock-r0", "key": "1b71231065f76c88665664cbb59a7f64c0c2c2eed70b538fd642b54c393c28d2", "phase": "truth", "batch": 15, "config": 6, "task": "export-stock", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c7-export-stock-r0", "key": "05f4c1fb0c10458378166698df0f65db0bf2fa982d75f668746be28c0008aa1e", "phase": "truth", "batch": 15, "config": 7, "task": "export-stock", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c8-export-stock-r0", "key": "e9e63362f6203afbeb1f7a5ca320469ef656e22ece8307932ed8c0b173242e92", "phase": "truth", "batch": 15, "config": 8, "task": "export-stock", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c9-export-stock-r0", "key": "f73bacba2c12b98e7928990bda0cd4f1b85e9e2c0c38a60f8ca0004adf0e0f6f", "phase": "truth", "batch": 15, "config": 9, "task": "export-stock", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c6-export-stock-r0", "passed": true, "cost": 0.00262817, "exceptions": [], "seconds": 32.5}
+{"event": "end", "id": "bb372b13-truth-c7-export-stock-r0", "passed": true, "cost": 0.002723855, "exceptions": [], "seconds": 34.0}
+{"event": "end", "id": "bb372b13-truth-c8-export-stock-r0", "passed": true, "cost": 0.0026482800000000003, "exceptions": [], "seconds": 36.0}
+{"event": "end", "id": "bb372b13-truth-c9-export-stock-r0", "passed": true, "cost": 0.0027769049999999997, "exceptions": [], "seconds": 35.9}
+{"event": "start", "id": "bb372b13-truth-c0-invoice-total-r0", "key": "5c328966054c9c4c7f3b70198b2a98b8fb2f50dfdc8361845d878af66ef62af2", "phase": "truth", "batch": 16, "config": 0, "task": "invoice-total", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c1-invoice-total-r0", "key": "cfd55ece9486369c12f2b3f3d9f40ab2c1081fd012e9e0729eb76599467dd20b", "phase": "truth", "batch": 16, "config": 1, "task": "invoice-total", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c2-invoice-total-r0", "key": "77505f3d5e381d8577dc8e1f990cdfc5fc524b76846e43eb06cf1aadd325d63a", "phase": "truth", "batch": 16, "config": 2, "task": "invoice-total", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c3-invoice-total-r0", "key": "373d5b474f1922391ef0547e318c9aa45a064ba00e151d7e3633c8d49781c2b9", "phase": "truth", "batch": 16, "config": 3, "task": "invoice-total", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c1-invoice-total-r0", "passed": false, "cost": 0.003216645, "exceptions": [], "seconds": 29.1}
+{"event": "end", "id": "bb372b13-truth-c0-invoice-total-r0", "passed": true, "cost": 0.003438045, "exceptions": [], "seconds": 33.4}
+{"event": "end", "id": "bb372b13-truth-c3-invoice-total-r0", "passed": false, "cost": 0.002371045, "exceptions": [], "seconds": 31.0}
+{"event": "end", "id": "bb372b13-truth-c2-invoice-total-r0", "passed": true, "cost": 0.002589265, "exceptions": [], "seconds": 32.2}
+{"event": "start", "id": "bb372b13-truth-c4-invoice-total-r0", "key": "979509a612875e96a53415bed43bee939fb9305cfbe79b205b91f6a14f812425", "phase": "truth", "batch": 17, "config": 4, "task": "invoice-total", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c5-invoice-total-r0", "key": "f8b1f37bd63acd04d4040cd1a8cf7fe9edf3754735088fdb06850c05c0579e38", "phase": "truth", "batch": 17, "config": 5, "task": "invoice-total", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c6-invoice-total-r0", "key": "ff81e933e692670bbc4ff1519d5a593e5e02867f6a3b6504a2fcd4158d699a58", "phase": "truth", "batch": 17, "config": 6, "task": "invoice-total", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c7-invoice-total-r0", "key": "508b86dfbf52eca1ce3c8a2374ca44668bbe84d10d07a7c3fc56446f129cc440", "phase": "truth", "batch": 17, "config": 7, "task": "invoice-total", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c4-invoice-total-r0", "passed": false, "cost": 0.0007265750000000001, "exceptions": ["NonZeroAgentExitCodeError"], "seconds": 17.5}
+{"event": "end", "id": "bb372b13-truth-c5-invoice-total-r0", "passed": true, "cost": 0.0030354499999999994, "exceptions": [], "seconds": 25.6}
+{"event": "end", "id": "bb372b13-truth-c6-invoice-total-r0", "passed": true, "cost": 0.00344235, "exceptions": [], "seconds": 31.1}
+{"event": "end", "id": "bb372b13-truth-c7-invoice-total-r0", "passed": true, "cost": 0.0029874999999999997, "exceptions": [], "seconds": 31.3}
+{"event": "start", "id": "bb372b13-truth-c8-invoice-total-r0", "key": "82469d41870afbfb746e5a005e67bcb7b28203cd58ee4af7b00c7bfda706387b", "phase": "truth", "batch": 18, "config": 8, "task": "invoice-total", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c9-invoice-total-r0", "key": "cda0c4e65376328a5b962a0c428b1f95846e85d25cd67b7a49b7821cc938dfbf", "phase": "truth", "batch": 18, "config": 9, "task": "invoice-total", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c0-job-runner-r0", "key": "ba39152086a62d2d0a7112c809f65a7d0384c532778eba479a72d3fd2301665c", "phase": "truth", "batch": 18, "config": 0, "task": "job-runner", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c1-job-runner-r0", "key": "07aa0c3926c498fe52872ed3491c11e8ea637552b3a008ebd9f435cb06628e10", "phase": "truth", "batch": 18, "config": 1, "task": "job-runner", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c8-invoice-total-r0", "passed": true, "cost": 0.0025826449999999997, "exceptions": [], "seconds": 26.6}
+{"event": "end", "id": "bb372b13-truth-c0-job-runner-r0", "passed": true, "cost": 0.0027165600000000002, "exceptions": [], "seconds": 26.2}
+{"event": "end", "id": "bb372b13-truth-c9-invoice-total-r0", "passed": true, "cost": 0.0028989000000000003, "exceptions": [], "seconds": 28.2}
+{"event": "end", "id": "bb372b13-truth-c1-job-runner-r0", "passed": true, "cost": 0.0029592, "exceptions": [], "seconds": 28.7}
+{"event": "start", "id": "bb372b13-truth-c2-job-runner-r0", "key": "4dfd495cf5e9b1fd3875f767f293c7aa5a1a38945b90bc6bbb8cd64f733644c6", "phase": "truth", "batch": 19, "config": 2, "task": "job-runner", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c3-job-runner-r0", "key": "9384818ead3b515025713c1bd2a07286aaf68b633114a03519741e5a1845936b", "phase": "truth", "batch": 19, "config": 3, "task": "job-runner", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c4-job-runner-r0", "key": "6feaae8214b57b94d871d0f632529f90e57a1df2efeb879a12ba3077476f01ba", "phase": "truth", "batch": 19, "config": 4, "task": "job-runner", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c5-job-runner-r0", "key": "d8cc85a07f70787a659763eff3c79a2fa22a534ca8f818641f997ba7ddcc1676", "phase": "truth", "batch": 19, "config": 5, "task": "job-runner", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c4-job-runner-r0", "passed": false, "cost": 0.0007965150000000001, "exceptions": ["NonZeroAgentExitCodeError"], "seconds": 30.5}
+{"event": "end", "id": "bb372b13-truth-c2-job-runner-r0", "passed": true, "cost": 0.0023993050000000004, "exceptions": [], "seconds": 35.9}
+{"event": "end", "id": "bb372b13-truth-c3-job-runner-r0", "passed": false, "cost": 0.002656955, "exceptions": [], "seconds": 36.1}
+{"event": "end", "id": "bb372b13-truth-c5-job-runner-r0", "passed": true, "cost": 0.004035095, "exceptions": [], "seconds": 42.6}
+{"event": "start", "id": "bb372b13-truth-c6-job-runner-r0", "key": "f5419e0c9bb3d4e5486612877c6a648326d94e6482f5651d97f1836c719ba80f", "phase": "truth", "batch": 20, "config": 6, "task": "job-runner", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c7-job-runner-r0", "key": "b5086f1ed08354e4de428aebba5be52e83af0c1d08829d49c670edc5bc375b5a", "phase": "truth", "batch": 20, "config": 7, "task": "job-runner", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c8-job-runner-r0", "key": "4489ebbbd66fa2c037ce871cfe7e5e7c530b57043b6014c58c73a9c689dc2a67", "phase": "truth", "batch": 20, "config": 8, "task": "job-runner", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c9-job-runner-r0", "key": "b02dda1d52d443fbb9704e00b92ef980215886f4f939f4e39fd83cd12290c715", "phase": "truth", "batch": 20, "config": 9, "task": "job-runner", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c6-job-runner-r0", "passed": true, "cost": 0.00310266, "exceptions": [], "seconds": 36.1}
+{"event": "end", "id": "bb372b13-truth-c8-job-runner-r0", "passed": false, "cost": 0.0029492150000000003, "exceptions": [], "seconds": 52.5}
+{"event": "end", "id": "bb372b13-truth-c7-job-runner-r0", "passed": true, "cost": 0.003124795, "exceptions": [], "seconds": 54.3}
+{"event": "end", "id": "bb372b13-truth-c9-job-runner-r0", "passed": true, "cost": 0.0032226, "exceptions": [], "seconds": 54.8}
+{"event": "start", "id": "bb372b13-truth-c0-order-ids-r0", "key": "09bda1b9fef9bb3c3cca7b3360446687d4c3d2f9191fbe27a8834a471152f850", "phase": "truth", "batch": 21, "config": 0, "task": "order-ids", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c1-order-ids-r0", "key": "24d810b914b68140ad1513652f198daf25804df2ea0325ccda65ac92ce92d3d3", "phase": "truth", "batch": 21, "config": 1, "task": "order-ids", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c2-order-ids-r0", "key": "a635cae7ea37e89e0586c6015ea652cf069f6ee73dffa2c163eb45875840d8c8", "phase": "truth", "batch": 21, "config": 2, "task": "order-ids", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c3-order-ids-r0", "key": "df02c21f5fb7f36eed35a31f0f0a1252b876968cbaf409c96344f3bb8416a6a5", "phase": "truth", "batch": 21, "config": 3, "task": "order-ids", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c0-order-ids-r0", "passed": true, "cost": 0.0026504500000000004, "exceptions": [], "seconds": 25.3}
+{"event": "end", "id": "bb372b13-truth-c1-order-ids-r0", "passed": true, "cost": 0.002489275, "exceptions": [], "seconds": 24.4}
+{"event": "end", "id": "bb372b13-truth-c2-order-ids-r0", "passed": true, "cost": 0.00210137, "exceptions": [], "seconds": 27.1}
+{"event": "end", "id": "bb372b13-truth-c3-order-ids-r0", "passed": false, "cost": 0.0019815749999999997, "exceptions": [], "seconds": 27.5}
+{"event": "start", "id": "bb372b13-truth-c4-order-ids-r0", "key": "996ab7e27ca61216ea62330e7d4a4c571e6c00c6d193999fe2d58bc2cf946ca4", "phase": "truth", "batch": 22, "config": 4, "task": "order-ids", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c5-order-ids-r0", "key": "e1d1c8149864b75e28a5c224254fa3f0fed0319779538babde1ab8553d9678c2", "phase": "truth", "batch": 22, "config": 5, "task": "order-ids", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c6-order-ids-r0", "key": "54d70da9bc5bfa8480f5faf70f43a354a7f47ca68be2d6b71f9653c896b93e08", "phase": "truth", "batch": 22, "config": 6, "task": "order-ids", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c7-order-ids-r0", "key": "949f9c846f4b41e512b42371f1667f64c9eec121159b9b85a791f1cd90fc005b", "phase": "truth", "batch": 22, "config": 7, "task": "order-ids", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c4-order-ids-r0", "passed": false, "cost": 0.0005991600000000001, "exceptions": ["NonZeroAgentExitCodeError"], "seconds": 13.6}
+{"event": "end", "id": "bb372b13-truth-c7-order-ids-r0", "passed": true, "cost": 0.002099175, "exceptions": [], "seconds": 20.7}
+{"event": "end", "id": "bb372b13-truth-c5-order-ids-r0", "passed": true, "cost": 0.0030467800000000002, "exceptions": [], "seconds": 22.9}
+{"event": "end", "id": "bb372b13-truth-c6-order-ids-r0", "passed": true, "cost": 0.0028126999999999996, "exceptions": [], "seconds": 23.2}
+{"event": "start", "id": "bb372b13-truth-c8-order-ids-r0", "key": "3f1e98fef97ac0caea1eb5d92d24b1949187a9cefd4569dba26908bb489bbfaf", "phase": "truth", "batch": 23, "config": 8, "task": "order-ids", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c9-order-ids-r0", "key": "8283423c4c54b932ba1fee5649ae847b034172a9dab85e52b9c1b94f5138cd6e", "phase": "truth", "batch": 23, "config": 9, "task": "order-ids", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c0-order-lookup-r0", "key": "02570bf504810d502db5f358c730233417bab7d624cf46c2acbff6ce5d52af8b", "phase": "truth", "batch": 23, "config": 0, "task": "order-lookup", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c1-order-lookup-r0", "key": "5526b1ed34bd6ece0d890a02141606d1f2371582e9c6ded7905945989d8bed3a", "phase": "truth", "batch": 23, "config": 1, "task": "order-lookup", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c0-order-lookup-r0", "passed": true, "cost": 0.002805995, "exceptions": [], "seconds": 24.1}
+{"event": "end", "id": "bb372b13-truth-c9-order-ids-r0", "passed": true, "cost": 0.002902685, "exceptions": [], "seconds": 25.5}
+{"event": "end", "id": "bb372b13-truth-c1-order-lookup-r0", "passed": true, "cost": 0.002675575, "exceptions": [], "seconds": 25.4}
+{"event": "end", "id": "bb372b13-truth-c8-order-ids-r0", "passed": false, "cost": 0.0030803350000000005, "exceptions": [], "seconds": 26.9}
+{"event": "start", "id": "bb372b13-truth-c2-order-lookup-r0", "key": "0c5c2a34aa8f99f9e77cb2573df9f7b371e5dcec3444425fc8dd73405b09cc84", "phase": "truth", "batch": 24, "config": 2, "task": "order-lookup", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c3-order-lookup-r0", "key": "033e7ad8f9df1721095dfd079b321800857a0f58d87d0fb67fe2c18f390c27cd", "phase": "truth", "batch": 24, "config": 3, "task": "order-lookup", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c4-order-lookup-r0", "key": "46737686919837d2227a5ea80f54970f887a18d82977e83e25d995cf0fc872c9", "phase": "truth", "batch": 24, "config": 4, "task": "order-lookup", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c5-order-lookup-r0", "key": "313e39760903d9ffb9f9fc2f93c0e020c78455d10d401e36bb44b86f3641040c", "phase": "truth", "batch": 24, "config": 5, "task": "order-lookup", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c4-order-lookup-r0", "passed": false, "cost": 0.00071037, "exceptions": ["NonZeroAgentExitCodeError"], "seconds": 11.2}
+{"event": "end", "id": "bb372b13-truth-c2-order-lookup-r0", "passed": true, "cost": 0.00220617, "exceptions": [], "seconds": 18.1}
+{"event": "end", "id": "bb372b13-truth-c3-order-lookup-r0", "passed": false, "cost": 0.0023625649999999996, "exceptions": [], "seconds": 17.9}
+{"event": "end", "id": "bb372b13-truth-c5-order-lookup-r0", "passed": true, "cost": 0.002981735, "exceptions": [], "seconds": 21.7}
+{"event": "start", "id": "bb372b13-truth-c6-order-lookup-r0", "key": "c979135c281009c6ae792b7162e362b0b7d74640592effb1e3668277dc42d909", "phase": "truth", "batch": 25, "config": 6, "task": "order-lookup", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c7-order-lookup-r0", "key": "7c4e078712f08299b7927b67d7c2ec0ac64192567a1965f2cb54be5de6834088", "phase": "truth", "batch": 25, "config": 7, "task": "order-lookup", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c8-order-lookup-r0", "key": "61f11781a5c3ff0d69027c097a8dffc46e58af7755cc4036be4ae3474db62ba5", "phase": "truth", "batch": 25, "config": 8, "task": "order-lookup", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c9-order-lookup-r0", "key": "bf916a5025082ef4341154db5ddb8a6c5af6161508997d942b8edeb5155bd2ac", "phase": "truth", "batch": 25, "config": 9, "task": "order-lookup", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c6-order-lookup-r0", "passed": true, "cost": 0.00245008, "exceptions": [], "seconds": 18.2}
+{"event": "end", "id": "bb372b13-truth-c7-order-lookup-r0", "passed": true, "cost": 0.0025847950000000004, "exceptions": [], "seconds": 19.2}
+{"event": "end", "id": "bb372b13-truth-c8-order-lookup-r0", "passed": false, "cost": 0.0027142700000000004, "exceptions": [], "seconds": 20.6}
+{"event": "end", "id": "bb372b13-truth-c9-order-lookup-r0", "passed": true, "cost": 0.0031200750000000004, "exceptions": [], "seconds": 24.1}
+{"event": "start", "id": "bb372b13-truth-c0-payment-import-r0", "key": "dcb2a9960db6ab690a38bfa7d516df4efec9e7b8923a5575c632c9c4e8479db9", "phase": "truth", "batch": 26, "config": 0, "task": "payment-import", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c1-payment-import-r0", "key": "b9ded2b13f953810065dec09dd84d6d91701cee07bef0d2b77f9cf2bada43ca3", "phase": "truth", "batch": 26, "config": 1, "task": "payment-import", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c2-payment-import-r0", "key": "9476a5efb1b30e13f2afb193a09187ac0f53c208e6a525b3f64e39ff1d24f055", "phase": "truth", "batch": 26, "config": 2, "task": "payment-import", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c3-payment-import-r0", "key": "1523542a1c83b2b756ffd6575f62168e220146fe42ae1a3ded4135a27956061d", "phase": "truth", "batch": 26, "config": 3, "task": "payment-import", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c0-payment-import-r0", "passed": true, "cost": 0.0027792100000000003, "exceptions": [], "seconds": 17.4}
+{"event": "end", "id": "bb372b13-truth-c2-payment-import-r0", "passed": true, "cost": 0.00243687, "exceptions": [], "seconds": 18.3}
+{"event": "end", "id": "bb372b13-truth-c3-payment-import-r0", "passed": false, "cost": 0.00253148, "exceptions": [], "seconds": 19.9}
+{"event": "end", "id": "bb372b13-truth-c1-payment-import-r0", "passed": false, "cost": 0.0034912, "exceptions": [], "seconds": 21.1}
+{"event": "start", "id": "bb372b13-truth-c4-payment-import-r0", "key": "97a4009f9028910df5c47bf621d86d0ab2a2e9266bc4af448917205f2d5d4d3c", "phase": "truth", "batch": 27, "config": 4, "task": "payment-import", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c5-payment-import-r0", "key": "4e12f0d24a96b299e6db82c324d1cf20d9dd34105a37d6fa05caa845e21a3389", "phase": "truth", "batch": 27, "config": 5, "task": "payment-import", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c6-payment-import-r0", "key": "f676d880b5b5caba3dad6ed2269c5c20dc44bd29b7cc7ce33463701693d86eb0", "phase": "truth", "batch": 27, "config": 6, "task": "payment-import", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c7-payment-import-r0", "key": "909b30acfec390b4abfc83d7096d63257273ec312413a3d76ca6b77b82d0a727", "phase": "truth", "batch": 27, "config": 7, "task": "payment-import", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c4-payment-import-r0", "passed": false, "cost": 0.000714035, "exceptions": ["NonZeroAgentExitCodeError"], "seconds": 10.7}
+{"event": "end", "id": "bb372b13-truth-c6-payment-import-r0", "passed": true, "cost": 0.00308851, "exceptions": [], "seconds": 18.9}
+{"event": "end", "id": "bb372b13-truth-c7-payment-import-r0", "passed": true, "cost": 0.0028681500000000003, "exceptions": [], "seconds": 19.2}
+{"event": "end", "id": "bb372b13-truth-c5-payment-import-r0", "passed": true, "cost": 0.003296955, "exceptions": [], "seconds": 21.7}
+{"event": "start", "id": "bb372b13-truth-c8-payment-import-r0", "key": "6bde147896aec01d97bca9dd13ce1b70af4c4bff0835e2a17d42634356c0bc65", "phase": "truth", "batch": 28, "config": 8, "task": "payment-import", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c9-payment-import-r0", "key": "8e50006021c3140602bfa27a57e3e01938a440ebc6d8274c190e4ba828e5c30a", "phase": "truth", "batch": 28, "config": 9, "task": "payment-import", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c0-receipt-r0", "key": "d68bb96e7681cfd418f06390425b62e80160feff9f7df6ee8dedba256150a104", "phase": "truth", "batch": 28, "config": 0, "task": "receipt", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c1-receipt-r0", "key": "8a890ca25f4f92b87f360a8f93f0d45a6b6532abf0fba69507778b4c0c994a1e", "phase": "truth", "batch": 28, "config": 1, "task": "receipt", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c0-receipt-r0", "passed": true, "cost": 0.002000315, "exceptions": [], "seconds": 13.0}
+{"event": "end", "id": "bb372b13-truth-c1-receipt-r0", "passed": false, "cost": 0.00260069, "exceptions": [], "seconds": 14.6}
+{"event": "end", "id": "bb372b13-truth-c8-payment-import-r0", "passed": false, "cost": 0.003064545, "exceptions": [], "seconds": 18.4}
+{"event": "end", "id": "bb372b13-truth-c9-payment-import-r0", "passed": true, "cost": 0.0037861500000000003, "exceptions": [], "seconds": 21.3}
+{"event": "start", "id": "bb372b13-truth-c2-receipt-r0", "key": "f7316ed9045137d11906a067efd2b23344695c980427098732e47fb5d474e7fe", "phase": "truth", "batch": 29, "config": 2, "task": "receipt", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c3-receipt-r0", "key": "bde242b9cf1a4afdbfcf56b4015f6de23f9e5d51b7e8777b273dc1e57e6d2cfc", "phase": "truth", "batch": 29, "config": 3, "task": "receipt", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c4-receipt-r0", "key": "b355d5aac2ac595de784d1cce638dedc46f034039dbc3389f67c88cd8d1f0c9a", "phase": "truth", "batch": 29, "config": 4, "task": "receipt", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c5-receipt-r0", "key": "27fa710b573c114dbae1296c8a33fa15b1dc27e1eb73d3bb60f6181c2b600def", "phase": "truth", "batch": 29, "config": 5, "task": "receipt", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c4-receipt-r0", "passed": true, "cost": 0.00134124, "exceptions": ["NonZeroAgentExitCodeError"], "seconds": 12.6}
+{"event": "end", "id": "bb372b13-truth-c3-receipt-r0", "passed": true, "cost": 0.0014289899999999998, "exceptions": [], "seconds": 13.1}
+{"event": "end", "id": "bb372b13-truth-c2-receipt-r0", "passed": true, "cost": 0.00146524, "exceptions": [], "seconds": 13.9}
+{"event": "end", "id": "bb372b13-truth-c5-receipt-r0", "passed": false, "cost": 0.0027074200000000003, "exceptions": [], "seconds": 19.0}
+{"event": "start", "id": "bb372b13-truth-c6-receipt-r0", "key": "92849c1b684f2a0cb43def80c21010a3fa722ca4b6632f05dada5898916a6bfe", "phase": "truth", "batch": 30, "config": 6, "task": "receipt", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c7-receipt-r0", "key": "c14e79b6aaf8591cae3020b6ed4a5ee1653ed13023ec0dfb3b20796bbdeab0c3", "phase": "truth", "batch": 30, "config": 7, "task": "receipt", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c8-receipt-r0", "key": "37ebdb34bc23ec8c26570e66c14625a933a5ab5ae984b5072bd9c74cf8a208c3", "phase": "truth", "batch": 30, "config": 8, "task": "receipt", "repeat": 0}
+{"event": "start", "id": "bb372b13-truth-c9-receipt-r0", "key": "8214121063feadd02c89577acdcd46c65f3540df96a3bb9070bb9cb3aa29663b", "phase": "truth", "batch": 30, "config": 9, "task": "receipt", "repeat": 0}
+{"event": "end", "id": "bb372b13-truth-c7-receipt-r0", "passed": true, "cost": 0.0018501000000000001, "exceptions": [], "seconds": 13.3}
+{"event": "end", "id": "bb372b13-truth-c8-receipt-r0", "passed": true, "cost": 0.0021774050000000003, "exceptions": [], "seconds": 13.5}
+{"event": "end", "id": "bb372b13-truth-c6-receipt-r0", "passed": true, "cost": 0.002935565, "exceptions": [], "seconds": 16.0}
+{"event": "end", "id": "bb372b13-truth-c9-receipt-r0", "passed": true, "cost": 0.002906015, "exceptions": [], "seconds": 16.9}

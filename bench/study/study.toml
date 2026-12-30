@@ -23,6 +23,13 @@
 # Part 2, search. `blamebox run`, as a user would call it, once per case and seed. Each search and
 # its confirmation use fresh trials, never those of part 1 or of another search.
 #
+# The size was set after a pilot of part 1, 120 trials for $0.30 (bench/results/study_pilot.json). It
+# is not part of either result. The good config passed 12 of 12 tasks. Six of the eight cases met the
+# rule of part 1 with only 12 trials per config. The other two share a change that cost 25 points
+# there, short of proof. No case, task, rule or goal was changed after it. What changed, because a trial costs a quarter of a
+# cent: a search now has the limits that `blamebox run` has by default, 400 trials and six rounds of
+# checking, where it had 200 and one.
+#
 # Reported: the grade of every search (right, half, wrong, accused, cleared, undecided), its trials
 # and dollars, and whether its confirmation held.
 # Goals: no accusation when nothing regressed, and at least 90% of named culprits right.
@@ -31,14 +38,14 @@ good = "bench/study/good.yaml"
 cases = "bench/study/cases"
 tasks = "bench/study/tasks"
 parallel = 4
-dollars_per_trial = 0.03
+dollars_per_trial = 0.005
 truth_repeats = 5
 
 [search]
 seeds = [1, 2, 3]
-max_trials = 200
-max_dollars = 5.0
-confirm_repeats = 1
+max_trials = 400
+max_dollars = 2.0
+confirm_repeats = 6
 
 [[case]]
 name = "old-money-section"
