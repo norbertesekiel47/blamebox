@@ -1,0 +1,226 @@
+# The simulated benchmark: cases, budgets, seeds and method settings.
+#
+# Committed before the held-out seeds were run. Everything below was tuned on development seeds
+# only: the simpler methods by bench/tune.py on seeds 0 to 39, Blamebox by hand on 0 to 99.
+#
+# Reported per case and budget by blamebox.simbench:
+#   right      the verdict is exactly the planted cause. Naming half of a pair is not right.
+#              For causes of three changes the right verdict is to decline.
+#   wrong      a culprit was named and it is not the planted cause
+#   cleared    "no regression" when there was one
+#   names ok   of the culprits named, how many were right
+#   trials, dollars   average used. Dollars are made up, with one change tripling the price.
+#
+# Headline: right minus mistakes (wrong + cleared), over all supported cases together, paired by
+# world, with a 95% interval. Declining scores 0. Right and mistakes are also shown apart.
+#
+# Promises, checked for Blamebox in every supported case at every budget:
+#   at most 5% falsely accused where nothing regressed
+#   at least 90% of named culprits right where one or two changes are to blame
+
+# Budgets, as how often a fixed design can run each of its configs on each task. With 8 changes
+# and 12 tasks that is 120, 240 and 480 trials. With 12 changes, 168, 336 and 672.
+rounds = [1, 2, 4]
+
+[seeds.development]
+first = 0
+worlds = 100
+
+[seeds.held-out]
+first = 1_000_000
+worlds = 200
+
+[method.blamebox]
+# The same search, but when the budget runs out it names the leader if that is more likely right
+# than wrong. It compares guessers with a guesser. The tool itself only reports such a lead.
+[method."blamebox, best guess"]
+
+[method."leave-one-out + Fisher".at]
+1 = { alpha = 0.4, correct = true }
+2 = { alpha = 0.3, correct = true }
+4 = { alpha = 0.2, correct = true }
+
+[method."add-one-in + Fisher".at]
+1 = { alpha = 0.4, correct = true }
+2 = { alpha = 0.4, correct = true }
+4 = { alpha = 0.3, correct = true }
+
+[method."delta debugging".at]
+1 = { alpha = 0.2, controls = 5, repeats = 1 }
+2 = { alpha = 0.1, controls = 8, repeats = 4 }
+4 = { alpha = 0.05, controls = 12, repeats = 9 }
+
+[method."delta debugging + recheck".at]
+1 = { alpha = 0.2, controls = 5, repeats = 1 }
+2 = { alpha = 0.1, controls = 5, repeats = 9 }
+4 = { alpha = 0.05, controls = 12, repeats = 4 }
+
+# The fixed designs again, scored with Blamebox's own maths. They separate what choosing trials
+# adds from what the scoring adds.
+
+[method."leave-one-out + our maths".at]
+1 = { sure = 0.5, evidence_over_chance = 1.0 }
+2 = { sure = 0.4, evidence_over_chance = 1.0 }
+4 = { sure = 0.5, evidence_over_chance = 1.0 }
+
+[method."add-one-in + our maths".at]
+1 = { sure = 0.4, evidence_over_chance = 1.0 }
+2 = { sure = 0.4, evidence_over_chance = 1.0 }
+4 = { sure = 0.3, evidence_over_chance = 20.0 }
+
+[method."random mixes + our maths".at]
+1 = { sure = 0.5, evidence_over_chance = 5.0 }
+2 = { sure = 0.4, evidence_over_chance = 5.0 }
+4 = { sure = 0.4, evidence_over_chance = 5.0 }
+
+# --- One change is to blame
+[[case]]
+name = "one, clear drop"
+cause = "one"
+supported = true
+[[case]]
+name = "one, small drop"
+cause = "one"
+drop = 1.0
+supported = true
+[[case]]
+name = "one, half the tasks untouched"
+cause = "one"
+drop = 2.5
+uneven = 0.6
+untouched = 0.5
+supported = true
+[[case]]
+name = "one, hidden by a helpful change"
+cause = "one"
+helper = 1.0
+supported = true
+[[case]]
+name = "one, lumpy tasks"
+cause = "one"
+lumpy = true
+supported = true
+[[case]]
+name = "one, slow drift"
+cause = "one"
+drift = 1.2
+supported = true
+[[case]]
+name = "one, sudden jump"
+cause = "one"
+jump = 1.0
+supported = true
+[[case]]
+name = "one, 15% crashes"
+cause = "one"
+crash = 0.15
+supported = true
+[[case]]
+name = "one of 12 changes"
+cause = "one"
+changes = 12
+supported = true
+
+# --- Two changes, broken only together
+[[case]]
+name = "together, clear drop"
+cause = "together"
+supported = true
+[[case]]
+name = "together, uneven tasks"
+cause = "together"
+drop = 2.5
+uneven = 0.6
+untouched = 0.3
+lumpy = true
+supported = true
+[[case]]
+name = "together, drift and crashes"
+cause = "together"
+drift = 1.2
+crash = 0.15
+supported = true
+[[case]]
+name = "together, of 12 changes"
+cause = "together"
+changes = 12
+supported = true
+
+# --- Two changes, either one is enough
+[[case]]
+name = "either, clear drop"
+cause = "either"
+supported = true
+[[case]]
+name = "either, one hides a weaker one"
+cause = "either"
+drop = 2.5
+second = 0.6
+supported = true
+[[case]]
+name = "either, drops add up"
+cause = "either"
+drop = 1.5
+adds_up = true
+supported = true
+[[case]]
+name = "either, drift and crashes"
+cause = "either"
+drift = 1.2
+crash = 0.15
+supported = true
+[[case]]
+name = "either, of 12 changes"
+cause = "either"
+changes = 12
+supported = true
+
+# --- Nothing regressed
+[[case]]
+name = "none"
+cause = "none"
+supported = true
+[[case]]
+name = "none, lumpy tasks"
+cause = "none"
+lumpy = true
+supported = true
+[[case]]
+name = "none, slow drift"
+cause = "none"
+drift = 1.2
+supported = true
+[[case]]
+name = "none, sudden jump"
+cause = "none"
+jump = 1.0
+supported = true
+[[case]]
+name = "none, 15% crashes"
+cause = "none"
+crash = 0.15
+supported = true
+[[case]]
+name = "none, one change helps"
+cause = "none"
+helper = 1.0
+supported = true
+[[case]]
+name = "none, of 12 changes"
+cause = "none"
+changes = 12
+supported = true
+
+# --- Too big to name: the right answer is to decline
+[[case]]
+name = "three, only all together"
+cause = "three"
+supported = false
+[[case]]
+name = "three, any one is enough"
+cause = "three-either"
+supported = false
+[[case]]
+name = "three, tangled"
+cause = "tangled"
+supported = false
