@@ -8,7 +8,7 @@ Give Blamebox the config that worked and the one that doesn't. It splits the dif
 In 7,200 simulated cases with a known answer and at most 480 trials each, Blamebox was right in **94%** and wrong in **2.0%**, with 152 trials on average. In the rest it said that it can't tell. The best of seven simpler methods (add one in, our scoring) was right in 80% and wrong in 4.4%, with 501 trials.
 <!-- /headline -->
 
-![The report of a run: the verdict, how the probabilities moved, and every trial](docs/report.png)
+![The report of a run: the verdict, how the probabilities moved with every batch of trials, and the six changes ranked by their chance to be involved](docs/report.png)
 
 Built on [Harbor](https://github.com/harbor-framework/harbor), which runs the agent and grades it in a container.
 
@@ -23,7 +23,7 @@ uv run blamebox run bench/container/good.yaml bench/container/bad.yaml --tasks b
     --max-trials 250 --dollars-per-trial 0.02 --confirm-repeats 1 --out runs/demo
 ```
 
-`plan` lists the changes and what a run may cost, and runs nothing. `run` takes a few minutes here and ends with a report in `runs/demo/report.html`. The dollars in this demo are made up.
+`plan` lists the changes and what a run may cost, and runs nothing. `run` takes a few minutes here and ends with a report in `runs/demo/report.html`, where you can play the search back. Every trial is on the page and links to the output of its tests. The dollars in this demo are made up.
 
 ## Use it on your agent
 
