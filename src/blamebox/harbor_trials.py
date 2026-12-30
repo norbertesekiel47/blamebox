@@ -86,7 +86,7 @@ def executor(
 
 
 def remove_leftovers(lost: list[Launch]) -> int:
-    """Remove containers and networks of trials that a crash cut off. Touches nothing else.
+    """Remove what trials that a crash cut off left in Docker. Touches nothing else.
 
     Compose labels everything it creates with a project name, which Harbor derives from the trial
     name. Only exact matches for our own lost trials are removed.
@@ -95,8 +95,11 @@ def remove_leftovers(lost: list[Launch]) -> int:
     for launch in lost:
         project = re.sub(r"[^a-z0-9_-]", "-", f"{launch.id}__env".lower())
         label = f"label=com.docker.compose.project={project}"
-        for what, delete in (("ps", ["rm", "-f"]), ("network", ["network", "rm"])):
-            listing = ["ps", "-aq"] if what == "ps" else ["network", "ls", "-q"]
+        for listing, delete in (
+            (("ps", "-aq"), ("rm", "-f")),
+            (("network", "ls", "-q"), ("network", "rm")),
+            (("image", "ls", "-q"), ("image", "rm")),
+        ):
             found = _docker(*listing, "--filter", label).split()
             if found:
                 _docker(*delete, *found)

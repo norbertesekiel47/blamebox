@@ -27,10 +27,13 @@ if not shutil.which("docker") or not docker("info", "--format", "{{.ServerVersio
 
 
 def ours(launches: list[Launch]) -> list[str]:
-    names = docker("ps", "-a", "--format", "{{.Names}}") + docker(
-        "network", "ls", "--format", "{{.Name}}"
-    )
-    return [n for n in names.split() if any(n.startswith(launch.id) for launch in launches)]
+    """Containers, networks and images that belong to these trials."""
+    names = [
+        *docker("ps", "-a", "--format", "{{.Names}}").split(),
+        *docker("network", "ls", "--format", "{{.Name}}").split(),
+        *docker("image", "ls", "--format", "{{.Repository}}").split(),
+    ]
+    return [n for n in names if any(n.startswith(launch.id) for launch in launches)]
 
 
 def test_a_killed_run_cleans_up_and_carries_on(tmp_path: Path) -> None:
@@ -52,7 +55,8 @@ def test_a_killed_run_cleans_up_and_carries_on(tmp_path: Path) -> None:
         """Something finished, and something is running in a container right now."""
         entries = read_log(log) if log.exists() else []
         running = [launch for launch, end in entries if end is None]
-        return len(running) < len(entries) and any("__env" in name for name in ours(running))
+        up = docker("ps", "--format", "{{.Names}}")
+        return len(running) < len(entries) and any(launch.id in up for launch in running)
 
     while not halfway():
         assert first.poll() is None, "the run ended before it could be killed"
