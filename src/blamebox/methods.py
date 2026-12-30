@@ -47,7 +47,7 @@ def blamebox(world: World, seed: int, overrides: dict[str, Any] | None = None) -
 
 def best_guess(history: list[Trial], settings: Settings) -> Verdict:
     """The leading explanation if it is more likely right than wrong. For when a budget runs out."""
-    relaxed = replace(settings, sure=0.5, evidence_over_chance=0.0)
+    relaxed = replace(settings, sure=0.5, sure_nothing=0.5, evidence_over_chance=0.0)
     return decide(history, infer(history, relaxed), relaxed) or _cant_tell("no clear leader")
 
 

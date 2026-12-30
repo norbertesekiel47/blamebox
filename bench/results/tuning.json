@@ -4,54 +4,54 @@
    "alpha": 0.4,
    "correct": true
   },
-  "right": 0.357,
-  "net": 0.153,
-  "net_of_worst_option": -0.354
+  "right": 0.3458333333333333,
+  "net": 0.1375,
+  "net_of_worst_option": -0.39
  },
  "leave-one-out + Fisher @ 2": {
   "options": {
    "alpha": 0.3,
    "correct": true
   },
-  "right": 0.454,
-  "net": 0.309,
-  "net_of_worst_option": -0.126
+  "right": 0.46,
+  "net": 0.31666666666666665,
+  "net_of_worst_option": -0.13833333333333334
  },
  "leave-one-out + Fisher @ 4": {
   "options": {
    "alpha": 0.2,
    "correct": true
   },
-  "right": 0.618,
-  "net": 0.515,
-  "net_of_worst_option": 0.202
+  "right": 0.6208333333333333,
+  "net": 0.5216666666666666,
+  "net_of_worst_option": 0.1975
  },
  "add-one-in + Fisher @ 1": {
   "options": {
    "alpha": 0.4,
    "correct": true
   },
-  "right": 0.364,
-  "net": 0.135,
-  "net_of_worst_option": -0.351
+  "right": 0.3466666666666667,
+  "net": 0.11083333333333334,
+  "net_of_worst_option": -0.38666666666666666
  },
  "add-one-in + Fisher @ 2": {
   "options": {
    "alpha": 0.4,
    "correct": true
   },
-  "right": 0.476,
-  "net": 0.364,
-  "net_of_worst_option": -0.145
+  "right": 0.475,
+  "net": 0.3625,
+  "net_of_worst_option": -0.15416666666666667
  },
  "add-one-in + Fisher @ 4": {
   "options": {
    "alpha": 0.3,
    "correct": true
   },
-  "right": 0.668,
-  "net": 0.608,
-  "net_of_worst_option": 0.201
+  "right": 0.6716666666666666,
+  "net": 0.6133333333333333,
+  "net_of_worst_option": 0.2
  },
  "delta debugging @ 1": {
   "options": {
@@ -59,19 +59,19 @@
    "controls": 5,
    "repeats": 1
   },
-  "right": 0.265,
-  "net": 0.236,
-  "net_of_worst_option": -0.384
+  "right": 0.25083333333333335,
+  "net": 0.22666666666666666,
+  "net_of_worst_option": -0.4166666666666667
  },
  "delta debugging @ 2": {
   "options": {
    "alpha": 0.1,
-   "controls": 8,
-   "repeats": 4
+   "controls": 5,
+   "repeats": 9
   },
-  "right": 0.328,
-  "net": 0.216,
-  "net_of_worst_option": -0.387
+  "right": 0.5141666666666667,
+  "net": 0.20583333333333334,
+  "net_of_worst_option": -0.4191666666666667
  },
  "delta debugging @ 4": {
   "options": {
@@ -79,9 +79,9 @@
    "controls": 12,
    "repeats": 9
   },
-  "right": 0.611,
-  "net": 0.342,
-  "net_of_worst_option": -0.384
+  "right": 0.615,
+  "net": 0.3516666666666667,
+  "net_of_worst_option": -0.4166666666666667
  },
  "delta debugging + recheck @ 1": {
   "options": {
@@ -89,109 +89,118 @@
    "controls": 5,
    "repeats": 1
   },
-  "right": 0.26,
-  "net": 0.237,
-  "net_of_worst_option": -0.365
+  "right": 0.24666666666666667,
+  "net": 0.2275,
+  "net_of_worst_option": -0.40166666666666667
  },
  "delta debugging + recheck @ 2": {
   "options": {
-   "alpha": 0.1,
+   "alpha": 0.2,
    "controls": 5,
    "repeats": 9
   },
-  "right": 0.543,
-  "net": 0.374,
-  "net_of_worst_option": -0.356
+  "right": 0.5483333333333333,
+  "net": 0.38166666666666665,
+  "net_of_worst_option": -0.3933333333333333
  },
  "delta debugging + recheck @ 4": {
   "options": {
-   "alpha": 0.05,
-   "controls": 12,
-   "repeats": 4
+   "alpha": 0.02,
+   "controls": 8,
+   "repeats": 9
   },
-  "right": 0.718,
-  "net": 0.602,
-  "net_of_worst_option": -0.355
+  "right": 0.7491666666666666,
+  "net": 0.6266666666666667,
+  "net_of_worst_option": -0.3925
  },
  "leave-one-out + our maths @ 1": {
   "options": {
    "sure": 0.5,
-   "evidence_over_chance": 1.0
+   "evidence_over_chance": 1.0,
+   "sure_nothing": 0.2
   },
-  "right": 0.45,
-  "net": 0.349,
-  "net_of_worst_option": 0.047
+  "right": 0.4716666666666667,
+  "net": 0.32083333333333336,
+  "net_of_worst_option": 0.09666666666666666
  },
  "leave-one-out + our maths @ 2": {
   "options": {
-   "sure": 0.4,
-   "evidence_over_chance": 1.0
+   "sure": 0.5,
+   "evidence_over_chance": 1.0,
+   "sure_nothing": 0.2
   },
-  "right": 0.638,
-  "net": 0.532,
-  "net_of_worst_option": 0.134
+  "right": 0.6108333333333333,
+  "net": 0.5116666666666667,
+  "net_of_worst_option": 0.1825
  },
  "leave-one-out + our maths @ 4": {
   "options": {
-   "sure": 0.5,
-   "evidence_over_chance": 1.0
+   "sure": 0.4,
+   "evidence_over_chance": 1.0,
+   "sure_nothing": 0.05
   },
-  "right": 0.747,
+  "right": 0.7658333333333334,
   "net": 0.71,
-  "net_of_worst_option": 0.269
+  "net_of_worst_option": 0.30583333333333335
  },
  "add-one-in + our maths @ 1": {
   "options": {
-   "sure": 0.4,
-   "evidence_over_chance": 1.0
+   "sure": 0.5,
+   "evidence_over_chance": 1.0,
+   "sure_nothing": 0.4
   },
-  "right": 0.437,
-  "net": 0.272,
-  "net_of_worst_option": 0.009
+  "right": 0.39916666666666667,
+  "net": 0.25666666666666665,
+  "net_of_worst_option": -0.07
  },
  "add-one-in + our maths @ 2": {
   "options": {
    "sure": 0.4,
-   "evidence_over_chance": 1.0
+   "evidence_over_chance": 1.0,
+   "sure_nothing": 0.2
   },
-  "right": 0.624,
-  "net": 0.523,
-  "net_of_worst_option": 0.069
+  "right": 0.6533333333333333,
+  "net": 0.5233333333333333,
+  "net_of_worst_option": 0.1025
  },
  "add-one-in + our maths @ 4": {
   "options": {
-   "sure": 0.3,
-   "evidence_over_chance": 20.0
+   "sure": 0.4,
+   "evidence_over_chance": 1.0,
+   "sure_nothing": 0.3
   },
-  "right": 0.769,
-  "net": 0.731,
-  "net_of_worst_option": 0.27
+  "right": 0.7758333333333334,
+  "net": 0.7283333333333334,
+  "net_of_worst_option": 0.305
  },
  "random mixes + our maths @ 1": {
   "options": {
-   "sure": 0.5,
-   "evidence_over_chance": 5.0
+   "sure": 0.6,
+   "evidence_over_chance": 1.0,
+   "sure_nothing": 0.3
   },
-  "right": 0.434,
-  "net": 0.331,
-  "net_of_worst_option": 0.026
+  "right": 0.4375,
+  "net": 0.31583333333333335,
+  "net_of_worst_option": 0.06333333333333334
  },
  "random mixes + our maths @ 2": {
   "options": {
    "sure": 0.4,
-   "evidence_over_chance": 5.0
+   "evidence_over_chance": 5.0,
+   "sure_nothing": 0.2
   },
-  "right": 0.649,
-  "net": 0.53,
-  "net_of_worst_option": 0.107
+  "right": 0.6633333333333333,
+  "net": 0.5233333333333333,
+  "net_of_worst_option": 0.14166666666666666
  },
  "random mixes + our maths @ 4": {
   "options": {
-   "sure": 0.4,
-   "evidence_over_chance": 5.0
+   "sure": 0.5,
+   "evidence_over_chance": 5.0,
+   "sure_nothing": 0.1
   },
-  "right": 0.776,
-  "net": 0.695,
-  "net_of_worst_option": 0.244
+  "right": 0.7616666666666667,
+  "net": 0.6983333333333334,
+  "net_of_worst_option": 0.2875
  }
 }
