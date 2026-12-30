@@ -163,8 +163,8 @@ The same comparison through Docker. The agent is a script with a planted weaknes
 <!-- containers -->
 | Planted cause | Blamebox | Leave one out, Fisher test | Add one in, Fisher test | Delta debugging, then look for a second cause |
 | --- | --: | --: | --: | --: |
-| One, a skill | right, 32 (100%) | right, 96 (98%) | right, 96 (98%) | right, 48 (98%) |
-| One, an MCP server | right, 40 (98%) | right, 96 (98%) | right, 96 (100%) | wrong, 48 (100%) |
+| One, a skill | right, 28 (100%) | right, 96 (98%) | right, 96 (98%) | right, 48 (98%) |
+| One, an MCP server | right, 40 (100%) | right, 96 (98%) | right, 96 (100%) | wrong, 48 (100%) |
 | Both together, model and prompt | right, 32 (100%) | right, 96 (96%) | can't tell, 96 (0%) | can't tell, 96 (46%) |
 | Either alone, version or setting | right, 56 (98%) | can't tell, 96 (0%) | right, 96 (99%) | half, 60 (96%) |
 | Nothing regressed | right, 32 (100%) | right, 96 (99%) | right, 96 (99%) | right, 24 (99%) |
@@ -186,7 +186,7 @@ Not run yet. The plan is in [`bench/study/study.toml`](bench/study/study.toml): 
 <!-- /behind -->
 
 <!-- blatant -->
-**On a blatant regression with one culprit, any method will do.** When the pass rate falls from 95% to 20%, all four methods in the table above are right at least 97.5% of the time. Blamebox only saves trials: 34 on average, against 55 for delta debugging and 96 for the fixed designs.
+**On a blatant regression with one culprit, any method will do.** When the pass rate falls from 95% to 20%, all four methods in the table above are right at least 97.5% of the time. Blamebox only saves trials: 33 on average, against 55 for delta debugging and 96 for the fixed designs.
 <!-- /blatant -->
 
 ## How it works
@@ -231,8 +231,8 @@ The plan files were committed before the runs they describe. A test checks that 
 | --- | --- | --- |
 | [Simulated benchmark](bench/results/simulated.json) | `uv run python -m blamebox.simbench bench/simulated.toml --out bench/results/simulated.json` | `f6bfba6` |
 | [Wrong names that the check confirmed](bench/results/confirmed_wrong.json) | `uv run python bench/confirmed_wrong.py` | `0152b56` |
-| [Container benchmark](bench/results/container.json) | `uv run python -m blamebox.containerbench bench/container.toml --out runs/container --save bench/results/container.json` | `6f4571a` |
-| [The same without Docker, 200 seeds](bench/results/container_rehearsal.json) | `uv run python -m blamebox.containerbench bench/container.toml --rehearse 200 --save bench/results/container_rehearsal.json` | `6f4571a` |
+| [Container benchmark](bench/results/container.json) | `uv run python -m blamebox.containerbench bench/container.toml --out runs/container --save bench/results/container.json` | `f6bfba6` |
+| [The same without Docker, 200 seeds](bench/results/container_rehearsal.json) | `uv run python -m blamebox.containerbench bench/container.toml --rehearse 200 --save bench/results/container_rehearsal.json` | `f6bfba6` |
 <!-- /sources -->
 
 On a busy laptop with 12 cores, the first took 14 minutes and the second an hour and a half with Docker. Neither needs an API key. The settings of the simpler methods come from `bench/tune.py` and `bench/tune_container.py`, on seeds the benchmarks don't use.

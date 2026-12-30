@@ -1,11 +1,11 @@
 {
  "command": "uv run python -m blamebox.containerbench bench/container.toml --out runs/container --save bench/results/container.json",
- "commit": "6f4571a8bf0ee59154fdb34bdf64ad9da4ba461e",
+ "commit": "f6bfba640e8b39194a8b3f000f794f7792d575cf",
  "uncommitted_changes": false,
  "plan_sha256": "b248ece2f918e37c55479de39bc7fcac182a7a8d40439cde0cf1705f205c73df",
  "machine": "macOS-27.2-arm64-arm-64bit",
- "seconds": 5597,
- "containers": 1199,
+ "seconds": 6391,
+ "containers": 1188,
  "mismatches": [],
  "rows": [
   {
@@ -13,8 +13,8 @@
    "method": "blamebox",
    "grade": "right",
    "answer": "skill \"check-your-work\"",
-   "trials": 32,
-   "dollars": 0.64
+   "trials": 28,
+   "dollars": 0.56
   },
   {
    "case": "one, a skill",
