@@ -150,12 +150,14 @@ say that nothing got worse.
 **Unequal either-one pairs are the hardest supported case.** When one member hides most of what the
 other does, the stronger one alone explains nearly everything. The benchmark has the numbers per case.
 
-**It leaves no answer where a simpler method gives one.** Methods that always guess are right more
-often than Blamebox names something, on small budgets. They are also wrong far more often.
+**It holds back.** On small budgets the explanation in front is often right long before it reaches 97%.
+Blamebox then says "can't tell" and shows the lead, marked as one. The benchmark has a row for a
+version that names the lead when it is more likely right than wrong, called "best guess". It is right
+more often, and wrong more often.
 
-**On blatant regressions with one cause, delta debugging is as good.** If the pass rate falls from 95%
-to 20%, few repeats are needed, and halving the list of changes works. It is also cheaper when nothing
-regressed, since it stops right after comparing good with bad.
+**On blatant regressions with one cause, any method will do.** If the pass rate falls from 95% to 20%,
+few repeats are needed, and halving the list of changes works too. When nothing regressed, delta
+debugging is cheaper, since it stops right after comparing good with bad.
 
 **Causes of three or more changes are declined, not found.** Neither are three separate culprits.
 

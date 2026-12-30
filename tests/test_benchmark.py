@@ -1,5 +1,6 @@
 """The benchmark must grade honestly and give every method a fair world."""
 
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -8,7 +9,7 @@ import pytest
 from blamebox.engine import Outcome, Verdict
 from blamebox.explanations import NO_REGRESSION, Explanation, either, one, together
 from blamebox.methods import make
-from blamebox.simbench import cap, check_name, goals, grade, load, net, play, summarise
+from blamebox.simbench import cap, check_name, goals, grade, load, net, play, provenance, summarise
 from blamebox.worlds import CAUSES, Case, OutOfBudget, SimulatedWorld, build
 
 PLAN = load(Path("bench/simulated.toml"))
@@ -146,3 +147,20 @@ def test_confirming_backs_a_right_name_and_catches_a_wrong_one() -> None:
         innocent = next(c for c in range(world.changes) if c not in (a, b))
         assert check_name(world, named(one(innocent))) == "not confirmed"
         assert check_name(world, NOTHING) == ""
+
+
+def test_changed_code_is_noted_and_new_results_are_not(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    code, result = tmp_path / "engine.py", tmp_path / "bench" / "results" / "simulated.json"
+    result.parent.mkdir(parents=True)
+    code.write_text("old")
+    result.write_text("old")
+    monkeypatch.chdir(tmp_path)
+    who = ("-c", "user.name=test", "-c", "user.email=test@example.com")
+    for args in (("init", "-q"), ("add", "engine.py", "bench"), (*who, "commit", "-qm", "all")):
+        subprocess.run(["git", *args], check=True)
+    result.write_text("new")
+    assert not provenance("command", code)["uncommitted_changes"]
+    code.write_text("new")
+    assert provenance("command", code)["uncommitted_changes"]

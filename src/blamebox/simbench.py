@@ -316,11 +316,15 @@ def _git(*args: str) -> str:
 
 
 def provenance(command: str, plan: Path) -> dict[str, Any]:
-    """What a results file needs to be traced back: the command, the commit and the plan."""
+    """What a results file needs to be traced back: the command, the commit and the plan.
+
+    Result files do not count as changes: benchmarks rewrite them and never read them.
+    """
+    code = (":(top)", ":(top,exclude)bench/results")
     return {
         "command": command,
         "commit": _git("rev-parse", "HEAD"),
-        "uncommitted_changes": bool(_git("status", "--porcelain", "--untracked-files=no")),
+        "uncommitted_changes": bool(_git("status", "--porcelain", "-uno", "--", *code)),
         "plan_sha256": hashlib.sha256(plan.read_bytes()).hexdigest(),
         "machine": platform.platform(),
     }

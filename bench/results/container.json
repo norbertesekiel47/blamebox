@@ -1,0 +1,204 @@
+{
+ "command": "uv run python -m blamebox.containerbench bench/container.toml --out runs/container",
+ "commit": "f5f47e2d5c7ecd1c1ea5ebbe69bec1c828d77efd",
+ "uncommitted_changes": false,
+ "plan_sha256": "b248ece2f918e37c55479de39bc7fcac182a7a8d40439cde0cf1705f205c73df",
+ "machine": "macOS-27.2-arm64-arm-64bit",
+ "seconds": 3421,
+ "containers": 1245,
+ "mismatches": [],
+ "rows": [
+  {
+   "case": "one, a skill",
+   "method": "blamebox",
+   "grade": "right",
+   "answer": "skill \"check-your-work\"",
+   "trials": 32,
+   "dollars": 0.64
+  },
+  {
+   "case": "one, a skill",
+   "method": "leave-one-out + Fisher",
+   "grade": "right",
+   "answer": "skill \"check-your-work\"",
+   "trials": 96,
+   "dollars": 1.92
+  },
+  {
+   "case": "one, a skill",
+   "method": "add-one-in + Fisher",
+   "grade": "right",
+   "answer": "skill \"check-your-work\"",
+   "trials": 96,
+   "dollars": 1.92
+  },
+  {
+   "case": "one, a skill",
+   "method": "delta debugging + recheck",
+   "grade": "right",
+   "answer": "skill \"check-your-work\"",
+   "trials": 48,
+   "dollars": 0.96
+  },
+  {
+   "case": "one, an MCP server",
+   "method": "blamebox",
+   "grade": "right",
+   "answer": "MCP server \"docs-search\"",
+   "trials": 36,
+   "dollars": 0.72
+  },
+  {
+   "case": "one, an MCP server",
+   "method": "leave-one-out + Fisher",
+   "grade": "right",
+   "answer": "MCP server \"docs-search\"",
+   "trials": 96,
+   "dollars": 1.92
+  },
+  {
+   "case": "one, an MCP server",
+   "method": "add-one-in + Fisher",
+   "grade": "right",
+   "answer": "MCP server \"docs-search\"",
+   "trials": 96,
+   "dollars": 1.92
+  },
+  {
+   "case": "one, an MCP server",
+   "method": "delta debugging + recheck",
+   "grade": "wrong",
+   "answer": "prompt section \"Finishing\" and MCP server \"docs-search\", only together",
+   "trials": 48,
+   "dollars": 0.96
+  },
+  {
+   "case": "both together, model and prompt",
+   "method": "blamebox",
+   "grade": "right",
+   "answer": "model and prompt section \"Finishing\", only together",
+   "trials": 36,
+   "dollars": 0.72
+  },
+  {
+   "case": "both together, model and prompt",
+   "method": "leave-one-out + Fisher",
+   "grade": "right",
+   "answer": "model and prompt section \"Finishing\", only together",
+   "trials": 96,
+   "dollars": 1.92
+  },
+  {
+   "case": "both together, model and prompt",
+   "method": "add-one-in + Fisher",
+   "grade": "undecided",
+   "answer": "can't tell: 0 changes stood out",
+   "trials": 96,
+   "dollars": 1.92
+  },
+  {
+   "case": "both together, model and prompt",
+   "method": "delta debugging + recheck",
+   "grade": "undecided",
+   "answer": "can't tell: trial budget used up",
+   "trials": 96,
+   "dollars": 1.92
+  },
+  {
+   "case": "either alone, version or setting",
+   "method": "blamebox",
+   "grade": "right",
+   "answer": "either version or setting \"effort\", each enough alone",
+   "trials": 64,
+   "dollars": 1.28
+  },
+  {
+   "case": "either alone, version or setting",
+   "method": "leave-one-out + Fisher",
+   "grade": "undecided",
+   "answer": "can't tell: 0 changes stood out",
+   "trials": 96,
+   "dollars": 1.92
+  },
+  {
+   "case": "either alone, version or setting",
+   "method": "add-one-in + Fisher",
+   "grade": "right",
+   "answer": "either version or setting \"effort\", each enough alone",
+   "trials": 96,
+   "dollars": 1.92
+  },
+  {
+   "case": "either alone, version or setting",
+   "method": "delta debugging + recheck",
+   "grade": "half",
+   "answer": "version",
+   "trials": 60,
+   "dollars": 1.2
+  },
+  {
+   "case": "nothing regressed",
+   "method": "blamebox",
+   "grade": "undecided",
+   "answer": "can't tell: trial budget used up",
+   "trials": 96,
+   "dollars": 1.92
+  },
+  {
+   "case": "nothing regressed",
+   "method": "leave-one-out + Fisher",
+   "grade": "right",
+   "answer": "no regression",
+   "trials": 96,
+   "dollars": 1.92
+  },
+  {
+   "case": "nothing regressed",
+   "method": "add-one-in + Fisher",
+   "grade": "right",
+   "answer": "no regression",
+   "trials": 96,
+   "dollars": 1.92
+  },
+  {
+   "case": "nothing regressed",
+   "method": "delta debugging + recheck",
+   "grade": "right",
+   "answer": "no regression",
+   "trials": 24,
+   "dollars": 0.48
+  },
+  {
+   "case": "does not start, version",
+   "method": "blamebox",
+   "grade": "right",
+   "answer": "version",
+   "trials": 24,
+   "dollars": 0.48
+  },
+  {
+   "case": "does not start, version",
+   "method": "leave-one-out + Fisher",
+   "grade": "right",
+   "answer": "version",
+   "trials": 96,
+   "dollars": 1.92
+  },
+  {
+   "case": "does not start, version",
+   "method": "add-one-in + Fisher",
+   "grade": "right",
+   "answer": "version",
+   "trials": 96,
+   "dollars": 1.92
+  },
+  {
+   "case": "does not start, version",
+   "method": "delta debugging + recheck",
+   "grade": "right",
+   "answer": "version",
+   "trials": 54,
+   "dollars": 1.08
+  }
+ ]
+}

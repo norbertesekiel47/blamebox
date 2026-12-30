@@ -30,9 +30,10 @@ def run_test(code: Path, test: str) -> tuple[int, str]:
 
 
 def copy_code(to: Path) -> Path:
-    for part in ("src", "tests", "bench"):
+    for part in ("src", "tests", "bench", "docs"):
         shutil.copytree(ROOT / part, to / part, ignore=shutil.ignore_patterns("__pycache__"))
-    shutil.copy(ROOT / "pyproject.toml", to)
+    for name in ("pyproject.toml", "README.md", "LAB_NOTES.md", "LICENSE"):
+        shutil.copy(ROOT / name, to)
     return to
 
 

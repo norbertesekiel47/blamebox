@@ -1,6 +1,6 @@
 {
  "command": "uv run python -m blamebox.containerbench bench/container.toml --rehearse 200",
- "commit": "feca80a4d12ec49f1af2b3f4d9c3752fc1c3b768",
+ "commit": "843439e586a51095622ea2d5b6a1a7ce10068b8a",
  "uncommitted_changes": false,
  "plan_sha256": "b248ece2f918e37c55479de39bc7fcac182a7a8d40439cde0cf1705f205c73df",
  "machine": "macOS-27.2-arm64-arm-64bit",
@@ -9,7 +9,7 @@
   {
    "case": "one, a skill",
    "method": "blamebox",
-   "trials": 33.1,
+   "trials": 33.14,
    "right": 200
   },
   {
@@ -38,7 +38,7 @@
   {
    "case": "one, an MCP server",
    "method": "blamebox",
-   "trials": 32.38,
+   "trials": 32.36,
    "right": 200
   },
   {
@@ -66,7 +66,7 @@
   {
    "case": "both together, model and prompt",
    "method": "blamebox",
-   "trials": 44.22,
+   "trials": 44.14,
    "right": 200
   },
   {
@@ -94,7 +94,7 @@
   {
    "case": "either alone, version or setting",
    "method": "blamebox",
-   "trials": 60.14,
+   "trials": 60.16,
    "right": 198,
    "undecided": 2
   },
@@ -124,9 +124,9 @@
   {
    "case": "nothing regressed",
    "method": "blamebox",
-   "trials": 76.08,
-   "right": 93,
-   "undecided": 107
+   "trials": 28.36,
+   "right": 198,
+   "undecided": 2
   },
   {
    "case": "nothing regressed",
