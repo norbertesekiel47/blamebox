@@ -1,11 +1,11 @@
 {
- "command": "uv run python -m blamebox.containerbench bench/container.toml --out runs/container",
- "commit": "f5f47e2d5c7ecd1c1ea5ebbe69bec1c828d77efd",
+ "command": "uv run python -m blamebox.containerbench bench/container.toml --out runs/container --save bench/results/container.json",
+ "commit": "6f4571a8bf0ee59154fdb34bdf64ad9da4ba461e",
  "uncommitted_changes": false,
  "plan_sha256": "b248ece2f918e37c55479de39bc7fcac182a7a8d40439cde0cf1705f205c73df",
  "machine": "macOS-27.2-arm64-arm-64bit",
- "seconds": 3421,
- "containers": 1245,
+ "seconds": 5597,
+ "containers": 1199,
  "mismatches": [],
  "rows": [
   {
@@ -45,8 +45,8 @@
    "method": "blamebox",
    "grade": "right",
    "answer": "MCP server \"docs-search\"",
-   "trials": 36,
-   "dollars": 0.72
+   "trials": 40,
+   "dollars": 0.8
   },
   {
    "case": "one, an MCP server",
@@ -77,8 +77,8 @@
    "method": "blamebox",
    "grade": "right",
    "answer": "model and prompt section \"Finishing\", only together",
-   "trials": 36,
-   "dollars": 0.72
+   "trials": 32,
+   "dollars": 0.64
   },
   {
    "case": "both together, model and prompt",
@@ -108,9 +108,9 @@
    "case": "either alone, version or setting",
    "method": "blamebox",
    "grade": "right",
-   "answer": "either version or setting \"effort\", each enough alone",
-   "trials": 64,
-   "dollars": 1.28
+   "answer": "either version or setting \"effort\", each does harm alone",
+   "trials": 56,
+   "dollars": 1.12
   },
   {
    "case": "either alone, version or setting",
@@ -124,7 +124,7 @@
    "case": "either alone, version or setting",
    "method": "add-one-in + Fisher",
    "grade": "right",
-   "answer": "either version or setting \"effort\", each enough alone",
+   "answer": "either version or setting \"effort\", each does harm alone",
    "trials": 96,
    "dollars": 1.92
   },
@@ -139,10 +139,10 @@
   {
    "case": "nothing regressed",
    "method": "blamebox",
-   "grade": "undecided",
-   "answer": "can't tell: trial budget used up",
-   "trials": 96,
-   "dollars": 1.92
+   "grade": "right",
+   "answer": "no regression",
+   "trials": 32,
+   "dollars": 0.64
   },
   {
    "case": "nothing regressed",

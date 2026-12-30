@@ -116,14 +116,12 @@ The same comparison through Docker. The agent is a script with a planted weaknes
 | Planted cause | Blamebox | Leave one out, Fisher test | Add one in, Fisher test | Delta debugging, then look for a second cause |
 | --- | --: | --: | --: | --: |
 | One, a skill | right, 32 (100%) | right, 96 (98%) | right, 96 (98%) | right, 48 (98%) |
-| One, an MCP server | right, 36 (98%) | right, 96 (98%) | right, 96 (100%) | wrong, 48 (100%) |
-| Both together, model and prompt | right, 36 (100%) | right, 96 (96%) | can't tell, 96 (0%) | can't tell, 96 (46%) |
-| Either alone, version or setting | right, 64 (98%) | can't tell, 96 (0%) | right, 96 (99%) | half, 60 (96%) |
-| Nothing regressed | can't tell, 96 (100%) | right, 96 (99%) | right, 96 (99%) | right, 24 (99%) |
+| One, an MCP server | right, 40 (98%) | right, 96 (98%) | right, 96 (100%) | wrong, 48 (100%) |
+| Both together, model and prompt | right, 32 (100%) | right, 96 (96%) | can't tell, 96 (0%) | can't tell, 96 (46%) |
+| Either alone, version or setting | right, 56 (98%) | can't tell, 96 (0%) | right, 96 (99%) | half, 60 (96%) |
+| Nothing regressed | right, 32 (100%) | right, 96 (99%) | right, 96 (99%) | right, 24 (99%) |
 | Does not start, version | right, 24 (100%) | right, 96 (100%) | right, 96 (100%) | right, 54 (100%) |
 <!-- /containers -->
-
-These containers ran with an earlier version of the search, which was slower to see that nothing had regressed. The shares in brackets are from the current one. A new container run is under way.
 
 ### A real agent
 
@@ -184,11 +182,11 @@ The plan files were committed before the runs they describe. A test checks that 
 | Result | Command | Commit |
 | --- | --- | --- |
 | [Simulated benchmark](bench/results/simulated.json) | `uv run python -m blamebox.simbench bench/simulated.toml --out bench/results/simulated.json` | `6f4571a` |
-| [Container benchmark](bench/results/container.json) | `uv run python -m blamebox.containerbench bench/container.toml --out runs/container` | `f5f47e2` |
+| [Container benchmark](bench/results/container.json) | `uv run python -m blamebox.containerbench bench/container.toml --out runs/container --save bench/results/container.json` | `6f4571a` |
 | [The same without Docker, 200 seeds](bench/results/container_rehearsal.json) | `uv run python -m blamebox.containerbench bench/container.toml --rehearse 200 --save bench/results/container_rehearsal.json` | `6f4571a` |
 <!-- /sources -->
 
-The first takes about 5 minutes on 8 cores, the second about an hour with Docker. Neither needs an API key. The settings of the simpler methods come from `bench/tune.py` and `bench/tune_container.py`, on seeds the benchmarks don't use.
+On a busy laptop with 12 cores, the first took 14 minutes and the second an hour and a half with Docker. Neither needs an API key. The settings of the simpler methods come from `bench/tune.py` and `bench/tune_container.py`, on seeds the benchmarks don't use.
 
 ## Development
 
