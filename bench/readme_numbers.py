@@ -28,6 +28,7 @@ NAMES = {
     "add-one-in + our maths": "Add one in, our scoring",
     "random mixes + our maths": "Random mixes, our scoring",
 }
+OUR_SCORING = [m for m in NAMES if m.endswith("our maths")]
 
 
 BUDGETS = {1: "smallest", 2: "middle", 4: "largest"}
@@ -53,25 +54,50 @@ def scores(right: float, wrong: float) -> str:
     return f"{percent(right)}\N{NO-BREAK SPACE}/\N{NO-BREAK SPACE}{percent(wrong, 1)}"
 
 
+def _best(methods: list[str]) -> Json:
+    """The one that did best over all cases at the largest budget, by right minus mistakes."""
+    rows = [r for r in read("simulated")["headline"] if r["rounds"] == 4 and r["method"] in methods]
+    best: Json = max(rows, key=lambda r: float(r["net"]))
+    return best
+
+
 def headline() -> str:
-    rows = [r for r in read("simulated")["headline"] if r["rounds"] == 4]
-    ours = next(r for r in rows if r["method"] == "blamebox")
-    others = [r for r in rows if r["method"] in NAMES and r is not ours]
-    best = max(others, key=lambda r: float(r["net"]))
+    ours, best = _best(["blamebox"]), _best([m for m in NAMES if m != "blamebox"])
     name = NAMES[best["method"]].lower()
     return (
-        f"In {ours['worlds']:,} simulated cases with a known answer, Blamebox was right in "
-        f"**{percent(ours['right'])}** and wrong in **{percent(ours['mistakes'], 1)}**, with "
-        f"{ours['trials']:.0f} trials on average. In the rest it said that it can't tell. The best "
-        f"of seven simpler methods ({name}) was right in {percent(best['right'])} and wrong in "
-        f"{percent(best['mistakes'], 1)}, with {best['trials']:.0f} trials."
+        f"In {ours['worlds']:,} simulated cases with a known answer and at most 480 trials each, "
+        f"Blamebox was right in **{percent(ours['right'])}** and wrong in "
+        f"**{percent(ours['mistakes'], 1)}**, with {ours['trials']:.0f} trials on average. In the "
+        f"rest it said that it can't tell. The best of seven simpler methods ({name}) was right in "
+        f"{percent(best['right'])} and wrong in {percent(best['mistakes'], 1)}, with "
+        f"{best['trials']:.0f} trials."
+    )
+
+
+def kinds() -> str:
+    cases = _cases()
+    none = sum(case.startswith("none") for case in cases)
+    worlds = read("simulated")["seeds"]["worlds"]
+    return (
+        f"{len(cases)} kinds of case with {worlds} worlds each. In {len(cases) - none}, one or two "
+        f"changes are to blame. In {none}, nothing regressed."
     )
 
 
 def simulated() -> str:
+    """Of the three methods that share Blamebox's scoring, only the best one."""
+    return _all_methods([m for m in NAMES if m not in OUR_SCORING] + [_best(OUR_SCORING)["method"]])
+
+
+def our_scoring() -> str:
+    return _all_methods(["blamebox", *OUR_SCORING])
+
+
+def _all_methods(methods: list[str]) -> str:
     found = {(r["method"], r["rounds"]): r for r in read("simulated")["headline"]}
     rows = []
-    for method, name in NAMES.items():
+    for method in methods:
+        name = NAMES[method]
         by_budget = [found[method, rounds] for rounds in BUDGETS]
         cells = [f"{scores(r['right'], r['mistakes'])}, {r['trials']:.0f}" for r in by_budget]
         rows.append([name, *cells])
@@ -218,6 +244,61 @@ def every_case() -> str:
     return table(head, rows)
 
 
+def _declining() -> list[str]:
+    """The cases where the cause is outside what Blamebox names, so that declining is right."""
+    supported = _cases()
+    return list(
+        dict.fromkeys(r["case"] for r in read("simulated")["rows"] if r["case"] not in supported)
+    )
+
+
+def _ours(case: str, rounds: int) -> Json:
+    rows = read("simulated")["rows"]
+    row: Json = next(
+        r for r in rows if (r["case"], r["method"], r["rounds"]) == (case, "blamebox", rounds)
+    )
+    return row
+
+
+def declined() -> str:
+    rows = []
+    for case in _declining():
+        cells = [case]
+        for rounds in BUDGETS:
+            r = _ours(case, rounds)
+            named = r["half"] + r["wrong"] + r["accused"]
+            cells.append(" / ".join(percent(n / r["worlds"], 1) for n in (named, r["cleared"])))
+        rows.append(cells)
+    return table(["Case", *(b.capitalize() + " budget" for b in BUDGETS.values())], rows)
+
+
+def weak_spots() -> str:
+    def share(case: str, grade: str) -> str:
+        found = [_ours(case, rounds) for rounds in BUDGETS]
+        return "{}, {} and {}".format(*(percent(r[grade] / r["worlds"]) for r in found))
+
+    return (
+        "Two kinds of regression are easy to get wrong. When two culprits hurt different tasks, "
+        f"Blamebox named only one of them in {share('either, on different tasks', 'half')} of "
+        "those cases at the three budgets. When a single task of 12 breaks, it said that nothing "
+        f"regressed in {share('one, breaks a single task', 'cleared')}."
+    )
+
+
+def three_changes() -> str:
+    cases = [case for case in _declining() if case.startswith("three")]
+    said = []
+    for rounds in BUDGETS:
+        rows = [_ours(case, rounds) for case in cases]
+        named = sum(r["half"] + r["wrong"] + r["accused"] for r in rows)
+        said.append(percent(named / sum(r["worlds"] for r in rows), 1))
+    return (
+        "Causes of three or more changes are declined, not found. In the benchmark, Blamebox named "
+        f"something anyway in {said[0]}, {said[1]} and {said[2]} of such cases at the three "
+        "budgets."
+    )
+
+
 def checking() -> str:
     found = read("simulated")["checks"]
     parts = []
@@ -273,6 +354,7 @@ def sources() -> str:
 Blocks = dict[str, Callable[[], str]]
 README: Blocks = {
     "headline": headline,
+    "kinds": kinds,
     "simulated": simulated,
     "goals": goals,
     "by-cause": by_cause,
@@ -281,18 +363,25 @@ README: Blocks = {
     "nothing-regressed": nothing_regressed,
     "blatant": blatant,
     "containers": containers,
+    "weak-spots": weak_spots,
+    "three-changes": three_changes,
     "sources": sources,
 }
-PAGES: dict[str, Blocks] = {"README.md": README, "docs/results.md": {"every-case": every_case}}
+RESULTS_PAGE: Blocks = {
+    "every-case": every_case,
+    "our-scoring": our_scoring,
+    "declined": declined,
+}
+PAGES = {"README.md": README, "docs/results.md": RESULTS_PAGE}
 
 
 def fill(page: str, text: str) -> str:
     for name, write in PAGES[page].items():
-        block = re.compile(rf"(<!-- {name} -->\n).*?(\n<!-- /{name} -->)", re.DOTALL)
+        block = re.compile(rf"(<!-- {name} -->\n).*?(<!-- /{name} -->)", re.DOTALL)
         parts = block.split(text)
         if len(parts) != 4:
             raise SystemExit(f"{page} should have one block called {name}")
-        text = "".join([parts[0], parts[1], write(), parts[2], parts[3]])
+        text = "".join([parts[0], parts[1], write() + "\n", parts[2], parts[3]])
     return text
 
 
