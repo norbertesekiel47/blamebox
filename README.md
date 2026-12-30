@@ -23,7 +23,7 @@ uv run blamebox run bench/container/good.yaml bench/container/bad.yaml --tasks b
     --max-trials 250 --dollars-per-trial 0.02 --confirm-repeats 1 --out runs/demo
 ```
 
-`plan` lists the changes and what a run may cost, and runs nothing. `run` takes a few minutes here and ends with a report in `runs/demo/report.html`, where you can play the search back. Every trial is on the page and links to the output of its tests. The dollars in this demo are made up.
+`plan` lists the changes and what a run may cost, and runs nothing. `run` takes a few minutes here. Open `runs/demo/report.html` while it runs and watch the probabilities move. When it has finished, you can play the search back, and every trial links to the output of its tests. The dollars in this demo are made up.
 
 ## Use it on your agent
 
@@ -46,7 +46,7 @@ The tasks are a folder of Harbor tasks that the good config can mostly pass. Fou
 - **Limits are checked before every trial**, and trials still running count too. The number of trials is never passed. The dollars can be, by as much as the running trials cost above the estimate, because the price is known only afterwards.
 - **You can stop it.** Run the same command again and it carries on. Finished trials are never paid for twice. Limits can be raised later, not lowered.
 - **Changes that need each other can move together.** If a new skill calls a new server, `--tie 2,5` makes changes 2 and 5 of the `plan` list one change.
-- **Culprits are checked.** After naming one, it runs new trials: the good config with and without the culprit, and the bad one with and without it. The drop it reports comes from those trials only.
+- **Culprits are checked.** After naming one, it runs new trials: the good config with and without the culprit, and the bad one with and without it. The drop it reports comes from those trials only. The headline says "It was" only if they confirm it. Otherwise it says "It was probably", "Part of it was" or "It may have been", and why.
 - **Secrets are not printed.** Changes to environment values, headers and server arguments are named, never shown. Harbor saves the config of each trial in the output folder, so write secrets as `${NAME}`. Values that look like a secret are refused.
 
 ## Results

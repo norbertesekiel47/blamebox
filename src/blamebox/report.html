@@ -11,7 +11,7 @@
   --blame: #257de0; --blame-text: #1a64b8; --blame-wash: #e3effc; --suspect: #8dbbef;
   --pass: #4d8c60; --fail: #dc3c3d; --fine: #bcd8c4; --r1: #77776f; --r2: #b0b0a8; --rest: #e4e4de;
   --code: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-  --slot: 22px;
+  --slot: 22px; --hit: 16px; --dot: 13px;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -41,7 +41,11 @@ h1 {
   letter-spacing: -0.02em; text-wrap: balance; max-width: 22ch; overflow-wrap: break-word;
 }
 h1 b { font: inherit; color: var(--blame); }
-.support { font-size: 18px; color: var(--soft); max-width: 66ch; text-wrap: pretty; }
+.support { font-size: 18px; color: var(--soft); max-width: 66ch; } .support p { text-wrap: pretty; }
+.command { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--card);
+  color: var(--ink); font-size: 15px; line-height: 1.6; }
+/* A culprit that the check did not find is not shown as one. */
+.doubt { --blame: var(--suspect); --blame-text: var(--soft); --blame-wash: var(--page); } .doubt h1 b { color: inherit; }
 .support b { font: inherit; font-weight: 600; color: var(--ink); }
 h2 { margin: 0; font-size: 17px; line-height: 1.35; font-weight: 600; text-wrap: balance; }
 section { margin-top: 28px; }
@@ -50,17 +54,28 @@ section:not(.proof) { background: var(--card); border: 1px solid var(--line); bo
 details { margin-top: 14px; font-size: 14px; } summary { cursor: pointer; color: var(--soft); }
 details p { margin-top: 8px; color: var(--soft); max-width: 60ch; } details .scroll { margin-top: 8px; }
 
-/* The replay: the chart and its slider, next to what each change was worth at that moment. */
-.replay { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 24px 40px; }
-.plot { position: relative; height: 270px; margin: 18px 0 0 44px; touch-action: pan-y; cursor: ew-resize; }
-.plot svg { display: block; width: 100%; height: 100%; border-radius: 4px; }
-polygon { stroke: var(--card); stroke-width: 2; vector-effect: non-scaling-stroke; fill: var(--rest); }
+/* The replay: the search as it was at one moment, next to what each change was worth then. */
+.replay { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px 40px; }
+.story { display: flex; flex-direction: column; } .names { grid-column: 1 / -1; padding-top: 18px; border-top: 1px solid var(--line); }
+.story h2 { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.now { display: grid; align-content: end; min-height: 4.7em; margin: 0 0 14px; line-height: 1.3; }
+.now span { font-size: 14px; color: var(--soft); } .now strong { font-size: 21px; font-weight: 600; letter-spacing: -0.01em;
+  text-wrap: balance; overflow-wrap: break-word; }
+.now b { letter-spacing: 0; }
+/* How far the search has come: the bands are only drawn up to there. */
+.plot { --at: 100%; position: relative; flex: 1 0 250px; margin-left: 44px; touch-action: pan-y; cursor: ew-resize; }
+.plot::before { content: ""; position: absolute; inset: 0; border-radius: 4px; background: var(--page); }
+.plot svg { display: block; position: absolute; width: 100%; height: 100%; border-radius: 4px; clip-path: inset(0 calc(100% - var(--at)) 0 0); }
+.plot svg, .bands .rest { background: repeating-linear-gradient(135deg, var(--rest) 0 3px, var(--card) 3px 6px); }
+polygon { stroke: var(--card); stroke-width: 2; vector-effect: non-scaling-stroke; fill: none; }
 polygon.answer { fill: var(--blame); } polygon.suspect { fill: var(--suspect); } polygon.fine { fill: var(--fine); }
 polygon.r1 { fill: var(--r1); } polygon.r2 { fill: var(--r2); }
 .y { position: absolute; right: 100%; margin-right: 8px; transform: translateY(-50%); font-size: 12px; color: var(--soft); }
-.limit { position: absolute; left: 0; right: 0; padding: 3px 8px; border-top: 1.5px dashed var(--ink); font-size: 13px;
-  pointer-events: none; }
-.cursor { position: absolute; top: -6px; bottom: 0; left: 100%; width: 2px; margin-left: -1px; background: var(--ink); }
+.limit { position: absolute; left: 0; right: 0; border-top: 1.5px dashed var(--ink); font-size: 13px; line-height: 1.3; pointer-events: none; }
+.limit span { display: inline-block; margin: 4px; padding: 0 5px; border-radius: 3px; background: var(--card); }
+.opening { position: absolute; left: 0; top: 0; bottom: 0; border-right: 1.5px dotted var(--ink); }
+.cursor { position: absolute; top: -6px; bottom: 0; left: var(--at); width: 2px; margin-left: -1px; background: var(--ink); }
+.playing .plot svg { transition: clip-path var(--beat) linear; } .playing .cursor { transition: left var(--beat) linear; }
 input[type=range] { display: block; width: calc(100% - 44px + 24px); height: 28px; margin: 0 0 0 32px; accent-color: var(--ink);
   appearance: none; background: none; cursor: ew-resize; }
 input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--line); }
@@ -69,27 +84,28 @@ input::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; margi
   border: 3px solid var(--card); box-shadow: 0 0 0 1px var(--quiet); }
 input::-moz-range-thumb { width: 18px; height: 18px; border-radius: 7px; background: var(--ink); border: 3px solid var(--card);
   box-shadow: 0 0 0 1px var(--quiet); }
-.time { display: flex; align-items: center; gap: 14px; margin: 6px 0 14px 44px; color: var(--soft); }
-.time b { color: var(--ink); }
-.time button { min-height: 36px; padding: 0 16px 0 12px; font: inherit; font-weight: 600; color: var(--card); background: var(--ink); border: 0;
-  border-radius: 8px; cursor: pointer; }
-.time button::before { content: ""; display: inline-block; margin-right: 8px; border: solid transparent; border-width: 5px 0 5px 9px;
-  border-left-color: currentColor; }
-.bands { margin-left: 44px; font-size: 14px; }
-/* Drawn from the bottom up, so read from the top down like the chart. */
-.bands { display: flex; flex-direction: column-reverse; }
-.bands li { display: grid; grid-template-columns: 14px 2.9em 1fr; gap: 10px; align-items: baseline; padding: 2px 0; }
-.bands i { align-self: center; width: 14px; height: 14px; border-radius: 3px; background: var(--rest); }
+.axis { position: relative; height: 20px; margin-left: 44px; font: 12px/20px var(--code); color: var(--soft); }
+.axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.note { margin: 8px 0 0 44px; font-size: 13px; color: var(--soft); text-wrap: pretty; }
+.story button { flex: none; white-space: nowrap; min-height: 36px; padding: 0 16px 0 12px; font: inherit; font-size: 16px; color: var(--card); background: var(--ink);
+  border: 0; border-radius: 8px; cursor: pointer; }
+.story button::before { content: ""; display: inline-block; width: 9px; height: 10px; margin-right: 8px; background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.playing .story button::before, .playing button::before { clip-path: polygon(0 0, 35% 0, 35% 100%, 65% 100%, 65% 0, 100% 0, 100% 100%, 0 100%); }
+.bands { display: flex; flex-wrap: wrap; gap: 4px 28px; font-size: 14px; }
+.bands li { display: grid; grid-template-columns: 14px auto 1fr; gap: 8px; align-items: baseline; padding: 2px 0; }
+.bands i { align-self: center; width: 14px; height: 14px; border-radius: 3px; }
 .bands .answer { background: var(--blame); } .bands .suspect { background: var(--suspect); } .bands .fine { background: var(--fine); }
-.bands .r1 { background: var(--r1); } .bands .r2 { background: var(--r2); }
-.bands b { font-weight: 600; text-align: right; } .bands span { color: var(--soft); overflow-wrap: anywhere; }
+.bands .r1 { background: var(--r1); } .bands .r2 { background: var(--r2); } .bands .rest { box-shadow: inset 0 0 0 1px var(--quiet); }
+.bands b { font-weight: 600; text-align: right; } .bands span { color: var(--soft); overflow-wrap: anywhere; } .bands small { font-size: 13px; }
 
 .changes h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 8px; }
-.changes h2 span { font-size: 13px; font-weight: 400; color: var(--soft); }
+.changes:only-child { grid-column: 1 / -1; }
+.changes h2 { white-space: nowrap; } .changes h2 span { white-space: normal; font-size: 13px; font-weight: 400; color: var(--soft); text-align: right; text-wrap: balance; }
 .changes li { display: grid; grid-template-columns: auto minmax(0, 1fr) 3.4em; gap: 2px 12px; align-items: center;
   padding: 9px 0; border-top: 1px solid var(--line); }
 .what strong { display: block; font-size: 14px; font-weight: 600; line-height: 1.3; }
-.what span { display: block; font: 13px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--soft); }
+.what > span { display: block; font: 13px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--soft); }
 .what > * { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .changes b { font-size: 15px; font-weight: 600; text-align: right; color: var(--soft); }
 .bar { grid-column: 2 / 4; height: 4px; border-radius: 2px; background: var(--rest); overflow: hidden; }
@@ -125,6 +141,7 @@ input::-moz-range-thumb { width: 18px; height: 18px; border-radius: 7px; backgro
 .end.bad, .key.bad { background: var(--fail); }
 .key { width: 10px; height: 10px; border-radius: 50%; }
 .scale { display: flex; justify-content: space-between; font-size: 13px; color: var(--soft); }
+.rest { color: var(--soft); } .duels + .rest { margin-top: 24px; max-width: 68ch; }
 
 .switches { display: flex; flex: none; }
 .switches i { position: relative; width: calc(var(--slot) - 8px); height: 24px; margin: 0 4px; border-radius: 4px; background: var(--page);
@@ -153,7 +170,7 @@ thead th { color: var(--soft); vertical-align: bottom; padding: 0 12px 8px 0; }
 
 /* Separate borders, because a cell has no shadow when borders collapse. */
 .matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
-.matrix td { padding: 5px 4px; }
+.matrix td { padding: 5px 2px; }
 .matrix th:first-child { position: sticky; left: 0; z-index: 1; background: var(--card); padding: 0; width: 1%;
   /* The scrolling box has a margin inside it. Without this the marks show through there. */
   box-shadow: -24px 0 0 var(--card); }
@@ -167,18 +184,18 @@ thead th { color: var(--soft); vertical-align: bottom; padding: 0 12px 8px 0; }
 .matrix .group th { position: static; padding: 18px 0 6px; color: var(--soft); border-bottom: 1px solid var(--line); }
 .group span { position: sticky; left: 0; }
 .group strong { font-weight: 600; color: var(--ink); margin-right: 8px; }
-.marks { display: flex; flex-wrap: wrap; gap: 3px; min-width: 36px; justify-content: center; align-items: center; }
-.check { display: flex; flex-wrap: wrap; gap: 3px; padding: 3px; border-radius: 6px; background: var(--page);
-  box-shadow: inset 0 0 0 1px var(--quiet); }
-.mark { position: relative; display: inline-block; flex: none; width: 13px; height: 13px; border-radius: 3px; }
-.mark.pass { background: var(--pass); border-radius: 50%; }
-.mark.fail { background: var(--fail); }
-.mark.fail::after { content: ""; position: absolute; inset: 3px;
-  background: linear-gradient(45deg, transparent 42%, #fff 42% 58%, transparent 58%),
-    linear-gradient(-45deg, transparent 42%, #fff 42% 58%, transparent 58%); }
-.mark.crash, .mark.lost { box-shadow: inset 0 0 0 1.5px var(--quiet); }
+/* A mark is a place to hit with a dot in it. The place grows for a finger, see below. */
+.marks { display: flex; gap: 2px; min-width: 36px; justify-content: center; align-items: center; }
+.marks > span { display: flex; flex: none; flex-wrap: wrap; width: max-content; max-width: calc(4 * var(--hit) + 4px); } .marks > span:empty { display: none; }
+.check { padding: 2px; border-radius: 6px; background: var(--page); box-shadow: inset 0 0 0 1px var(--quiet); }
+.mark { display: inline-grid; place-items: center; flex: none; width: var(--hit); height: var(--hit); border-radius: 4px; }
+.mark::before { content: ""; width: var(--dot); height: var(--dot); border-radius: 3px; }
+.mark.pass::before { background: var(--pass); border-radius: 50%; }
+.mark.fail::before { background: linear-gradient(45deg, transparent 42%, #fff 42% 58%, transparent 58%) center / 54% 54% no-repeat,
+  linear-gradient(-45deg, transparent 42%, #fff 42% 58%, transparent 58%) center / 54% 54% no-repeat, var(--fail); }
+.mark.crash::before, .mark.lost::before { box-shadow: inset 0 0 0 1.5px var(--quiet); }
 .mark.later { opacity: .14; }
-a.mark:hover { outline: 2px solid var(--ink); outline-offset: 1px; }
+a.mark:hover { outline: 2px solid var(--ink); outline-offset: -1px; }
 :root:has(.many) { --slot: 17px; }
 .matrix.many td { padding: 5px 1px; }
 .many .switches i, :root:has(.many) .switches i { margin: 0 2.5px; width: 12px; }
@@ -194,64 +211,79 @@ footer { margin-top: 28px; font-size: 14px; color: var(--soft); display: grid; g
 .cost strong { font-weight: 600; color: var(--ink); }
 @media (max-width: 960px) {
   .replay, .duels { grid-template-columns: minmax(0, 1fr); } .duels { gap: 28px; }
+  .plot { flex-basis: auto; height: 250px; }
+  /* Drawn from the bottom up, so read from the top down like the chart. */
+  .bands { flex-direction: column-reverse; } .bands li { grid-template-columns: 14px 2.9em 1fr; }
 }
 @media (max-height: 480px) {
   main { padding-top: 16px; } .where { display: none; }
   h1 { margin: 0 0 4px; font-size: 26px; max-width: none; } .support { font-size: 15px; max-width: none; }
-  section { margin-top: 14px; } .plot { height: 190px; }
+  section { margin-top: 14px; } .plot { flex-basis: 170px; height: 170px; } .now { min-height: 0; margin: 2px 0 8px; } .now strong { font-size: 17px; }
+}
+@media (max-width: 900px) {
+  /* No room for a column per task: one block per mix, its trials side by side in the order of the tasks. */
+  .matrix, .matrix tbody { display: block; } .matrix thead { display: none; }
+  .matrix tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 2px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .matrix th:first-child { position: static; flex: 1 0 100%; width: auto; box-shadow: none; }
+  .matrix .group { padding: 18px 0 6px; } .matrix .group th { padding: 0; border: 0; }
+  .matrix td, .matrix.many td { padding: 0; } .matrix td:has(.marks > span:only-child:empty) { display: none; }
+  .marks { min-width: 0; }
+  .score:not(:empty)::before { content: attr(data-of) ": "; } .mix .score { width: 9.5em; }
 }
 @media (max-width: 600px) {
   main { padding: 20px 16px 48px; }
   h1 { margin: 8px 0; } .support { font-size: 16px; }
   section:not(.proof) { padding: 18px 16px; } .scroll { margin: 0 -16px; padding: 0 16px; }
-  .plot { height: 210px; margin-left: 38px; } .time, .bands { margin-left: 0; }
+  .plot { height: 200px; } .plot, .axis { margin-left: 38px; } .note { margin-left: 0; } .now strong { font-size: 19px; }
   input[type=range] { width: calc(100% - 38px + 24px); margin-left: 26px; }
   .duel li { grid-template-columns: auto minmax(0, 1fr) auto; } .duel .switches { grid-area: 2 / 2 / 3 / 4; margin-left: -2px; }
   :root { --slot: 15px; }
   .switches i, .many .switches i { width: 11px; height: 20px; margin: 0 2px; border-radius: 3px; }
   .switches i::after { left: 2px; right: 2px; height: 7px; } .switches .on::after { bottom: 10px; }
-  .mix, thead .mix { flex-direction: column; align-items: start; gap: 3px; padding: 6px 10px 6px 0; }
-  .mix .name { white-space: normal; max-width: 11em; }
-  thead .mix .name, thead .mix .score { display: none; }
-  .mix .score { width: auto; margin: 0; font-size: 12px; line-height: 1.3; } .mix .score:empty { display: none; }
-  .mix .score::before { content: attr(data-of) ": "; } .mix .score::after { content: " good"; }
-  /* A mark and the gap around it are 24 pixels, the least that a finger can hit. */
-  .marks { min-width: 56px; gap: 6px; } .check { gap: 6px; padding: 4px; } .mark { width: 18px; height: 18px; } .mark.fail::after { inset: 4px; }
-  .legend .mark { width: 13px; height: 13px; } .legend .mark.fail::after { inset: 3px; }
-  .matrix tr:not(.group) th:first-child { box-shadow: -16px 0 0 var(--card), 8px 0 8px -8px var(--quiet); }
+  .mix { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 0; } .mix .name { font-weight: 600; grid-column: 1; }
+  .mix .switches { grid-column: 1; margin-left: -2px; } .mix .score { width: auto; grid-column: 2; } .mix .score:empty { display: none; }
+  .mix .score:nth-last-child(2) { grid-row: 1; }
 }
 @media (pointer: coarse) {
-  input[type=range] { height: 44px; } .time { margin-top: 0; } .time button { min-height: 44px; } summary { padding: 11px 0; }
+  :root { --hit: 24px; --dot: 16px; }
+  input[type=range] { height: 44px; } .story button { min-height: 44px; } summary { padding: 11px 0; }
+  .kinds a { display: inline-block; padding: 6px 0; }
 }
-@media print { .time button, input[type=range], .cursor { display: none; } }
+@media (prefers-reduced-motion: reduce) { .playing .plot svg, .playing .cursor { transition: none; } }
+@media print { .story button, input[type=range], .cursor { display: none; } }
 </style>
 </head>
 <body>
-<main>
+<main class="$state">
   <header>
     <p class="where">Blamebox report for $name</p>
     <h1>$title</h1>
-    <p class="support">$support</p>
+    <div class="support"><p>$support</p></div>
   </header>
   $body
   <footer>$cost
   <p>Built on Harbor. Versions: $versions.</p></footer>
 </main>
 <script>
-const replay = document.querySelector(".replay");
-if (replay) {
-  const { trials, bands, changes } = JSON.parse(replay.querySelector("script").textContent);
-  const slider = replay.querySelector("input"), plot = replay.querySelector(".plot"), play = replay.querySelector("button");
-  const chances = replay.querySelectorAll(".bands b"), rows = replay.querySelectorAll(".changes li");
-  const marks = document.querySelectorAll("[data-at]"), last = trials.length - 1;
+const story = document.querySelector(".story");
+if (story) {
+  const replay = story.parentElement, plot = story.querySelector(".plot"), slider = story.querySelector("input");
+  const { trials, start, bands, changes } = JSON.parse(replay.querySelector("script").textContent);
+  const play = story.querySelector("button"), now = story.querySelector(".now strong"), legend = [...replay.querySelectorAll(".bands li")];
+  const rows = replay.querySelectorAll(".changes li"), marks = document.querySelectorAll("[data-at]"), last = trials.length - 1;
   const chance = (p) => p > 0.99 ? ">99%" : p < 0.01 ? "<1%" : Math.round(100 * p) + "%";
   let timer = 0;
   const show = (step) => {
     slider.value = step;
-    slider.setAttribute("aria-valuetext", "After " + trials[step] + " trials: " + chance(bands[0][step]));
-    replay.querySelector(".cursor").style.left = 100 * step / last + "%";
-    replay.querySelector(".time b").textContent = trials[step];
-    chances.forEach((b, i) => { b.textContent = chance(bands[i][step]); });
+    plot.style.setProperty("--at", 100 * step / last + "%");
+    story.querySelector(".now span b").textContent = trials[step];
+    // The likeliest band at this moment, unless that is all the rest together.
+    const top = bands.reduce((best, band, i) => band[step] > bands[best][step] ? i : best, 0);
+    const unclear = legend[top].querySelector("i").className === "rest", name = legend[top].querySelector(".cause").textContent;
+    now.textContent = unclear ? "Nothing stands out yet" : " " + name;
+    if (!unclear) now.prepend(Object.assign(document.createElement("b"), { textContent: chance(bands[top][step]) }));
+    slider.setAttribute("aria-valuetext", "After " + trials[step] + " trials: " + now.textContent);
+    legend.forEach((row, i) => { row.querySelector("b").textContent = chance(bands[i][step]); });
     rows.forEach((row, i) => {
       if (!row.querySelector("b")) return;
       row.querySelector("b").textContent = chance(changes[i][step]);
@@ -260,24 +292,38 @@ if (replay) {
     // Below, the trials that had not run yet at that moment fade.
     for (const mark of marks) mark.classList.toggle("later", step < last && mark.dataset.at > step);
   };
-  const stop = () => { clearInterval(timer); timer = 0; play.textContent = "Replay"; };
+  const stop = () => {
+    clearInterval(timer);
+    timer = 0;
+    replay.classList.remove("playing");
+    play.textContent = Number(slider.value) < last ? "Resume" : "Replay";
+  };
   play.addEventListener("click", () => {
     if (timer) return stop();
-    let step = Number(slider.value) === last ? 0 : Number(slider.value);
-    play.textContent = "Pause";
+    // The opening says nothing about the changes, so a replay starts where it ends.
+    let step = Number(slider.value) < last ? Number(slider.value) : start;
+    const beat = Math.min(700, Math.max(80, 6000 / Math.max(1, last - step)));
     show(step);
-    timer = setInterval(() => { show(++step); if (step >= last) stop(); }, Math.max(90, 5000 / last));
+    play.textContent = "Pause";
+    replay.style.setProperty("--beat", beat + "ms");
+    requestAnimationFrame(() => requestAnimationFrame(() => replay.classList.add("playing")));
+    timer = setInterval(() => { if (step >= last) return stop(); show(++step); }, beat);
   });
-  slider.addEventListener("input", () => { stop(); show(Number(slider.value)); });
+  slider.addEventListener("input", () => { stop(); show(Number(slider.value)); stop(); });
   const drag = (event) => {
     if (event.type === "pointermove" && !event.buttons) return;
     const box = plot.getBoundingClientRect();
     stop();
     show(Math.max(0, Math.min(last, Math.round(last * (event.clientX - box.left) / box.width))));
+    stop();
   };
   plot.addEventListener("pointerdown", drag);
   plot.addEventListener("pointermove", drag);
-  show(last);
+}
+// While the run is going, its page is written again and again. Not while somebody looks at an earlier moment.
+if (document.querySelector("main.live")) {
+  const slider = document.querySelector(".story input");
+  setInterval(() => { if (!slider || slider.value === slider.max) location.reload(); }, 5000);
 }
 // The marks are one stop for the Tab key. The arrow keys move between them.
 const table = document.querySelector(".matrix");

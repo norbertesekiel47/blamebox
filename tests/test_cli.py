@@ -4,6 +4,7 @@ import html
 import json
 import re
 import shutil
+import signal
 import subprocess
 import sys
 from collections.abc import Callable
@@ -18,13 +19,13 @@ import blamebox.harbor_trials
 from blamebox.cli import main
 from blamebox.config import Mix
 from blamebox.containerbench import pretend
-from blamebox.report import _chance
 from blamebox.runner import Launch, Outcome, Task, read_json, save_json
+from blamebox.search import chance as shown_chance
 
 GOOD, BAD = "bench/container/good.yaml", "bench/container/bad.yaml"
 SECRET = "sk-do-not-print-me"
 OUTPUT = "verifier/test-stdout.txt"
-CHECK_COUNT = r'<th scope=row>.*?class=name>([^<]*)<.*?data-of="Check">([^<]*)<'
+CHECK_COUNT = r'<th scope=row>.*?class=name>([^<]*)<.*?data-of="Check"[^>]*>([^<]*)<'
 
 
 class Fake:
@@ -33,6 +34,8 @@ class Fake:
     def __init__(self) -> None:
         self.launched: list[str] = []
         self.crash: Callable[[Launch], bool] = lambda launch: False
+        self.check: Callable[[int], bool] | None = None
+        """Whether a config passes in the check, if that should not follow from the config."""
         self.hides_cost = False
 
     def __call__(self, mix_for: Callable[[int], Mix], tasks: tuple[Task, ...], folder: Path) -> Any:
@@ -47,6 +50,8 @@ class Fake:
             if crashes:
                 return Outcome(None, 0.0, ("<DockerError>",))
             outcome = await answer(launch)
+            if self.check and launch.phase == "confirm":
+                return replace(outcome, passed=self.check(launch.config))
             return replace(outcome, cost=None) if self.hides_cost else outcome
 
         return execute
@@ -148,7 +153,12 @@ def test_from_two_files_to_a_confirmed_culprit(
 
     # The same command again costs nothing and says the same.
     before = (out / "report.html").read_text()
+    capsys.readouterr()
     assert main(command(out)) == 0
+    again = capsys.readouterr().out
+    assert f"This run is finished, after {len(first)} trials" in again
+    assert "Carrying on" not in again
+    assert printed.partition("\nIt was")[2] == again.partition("\nIt was")[2] != ""
     assert fake.launched == first
     assert json.loads((out / "verdict.json").read_text()) == verdict
     assert (out / "report.html").read_text() == before
@@ -268,6 +278,7 @@ def test_crashes_are_reported_and_blamed(
     assert "&lt;DockerError&gt;" in source
     text = Page(source).text
     assert "the agent crashes instead of finishing" in text
+    assert "    crash  good plus" in printed  # a config by the numbers of the plan
     # The page answers one question. Every trial with the change crashed, and none without it.
     log = [json.loads(line) for line in (tmp_path / "results.jsonl").read_text().splitlines()]
     crashed = sum(line["event"] == "start" and line["config"] >> 5 & 1 for line in log)
@@ -315,7 +326,7 @@ def test_a_label_cannot_break_the_page(fake: Fake, tmp_path: Path) -> None:
     source = (tmp_path / "run" / "report.html").read_text()
     assert Page(source).scripts == 2  # the numbers of the chart and the page's own code
     assert evil not in source
-    assert "Good plus &lt;/script" in source
+    assert "&lt;/script" in source
 
 
 def test_report_can_be_written_while_a_run_is_going(
@@ -328,10 +339,12 @@ def test_report_can_be_written_while_a_run_is_going(
     assert main(["report", str(tmp_path)]) == 0
     text = Page((tmp_path / "report.html").read_text()).text
     assert "Not finished yet" in text
+    assert "renews itself" not in text
     done = sum("passed" in json.loads(line) for line in lines[:21])
     assert f"{done} trials finished so far, and {21 - 2 * done} still running or cut off" in text
-    assert "carry on: uv run blamebox run bench/container/good.yaml" in text
+    assert "carry on with this: uv run blamebox run bench/container/good.yaml" in text
     assert "No change stands out" in text
+    assert "Nothing stands out yet" in text
 
     # Later in the search the changes are ranked, and the sentence repeats their numbers.
     (tmp_path / "results.jsonl").write_text("".join(lines[:60]))
@@ -418,11 +431,10 @@ def test_a_damaged_file_is_named(
 ) -> None:
     assert main(command(tmp_path)) == 0
     (tmp_path / name).write_text('{"half')
-    assert main(["report", str(tmp_path)]) == 2
-    assert f"{tmp_path / name} is damaged" in capsys.readouterr().err
-    if name == "run.json":
-        assert main(command(tmp_path)) == 2
-        (tmp_path / name).unlink()
+    for line in (["report", str(tmp_path)], command(tmp_path)):
+        assert main(line) == 2
+        assert f"{tmp_path / name} is damaged" in capsys.readouterr().err
+    (tmp_path / name).unlink()
     assert main(command(tmp_path)) == 0
 
 
@@ -454,6 +466,8 @@ def test_tied_changes_are_one_change(
     text = Page((tmp_path / "report.html").read_text()).text
     assert "It was the model tied to" in text
     assert "model and Finishing" in text
+    detail = json.loads((tmp_path / "run.json").read_text())["changes"][0]["detail"]
+    assert detail.startswith("model scripted/small-1 → scripted/small-2; prompt section reworded")
     assert main(command(tmp_path)) == 2
     assert "a different value for changes" in capsys.readouterr().err
 
@@ -542,7 +556,7 @@ def test_when_nothing_got_worse_the_page_has_one_number_for_it(fake: Fake, tmp_p
     [(1.0, ">99%"), (0.9949, ">99%"), (0.99, "99%"), (0.5, "50%"), (0.01, "1%"), (0.0, "<1%")],
 )
 def test_no_chance_is_shown_as_certain(chance: float, shown: str) -> None:
-    assert _chance(chance) == shown
+    assert shown_chance(chance) == shown
 
 
 def test_a_trial_without_saved_files_is_not_a_link(fake: Fake, tmp_path: Path) -> None:
@@ -568,3 +582,110 @@ def test_a_wrong_path_is_explained(
     said = capsys.readouterr().err
     assert says in said
     assert "Errno" not in said
+
+
+@pytest.mark.parametrize(
+    ("passes", "opens", "found"),
+    [
+        (lambda config: True, "It may have been", "but 48 new trials showed no clear drop"),
+        (lambda config: config != 0b101, "It was probably", "it breaks the good config, but"),
+        (lambda config: config == 0, "Part of it was", "Something else is broken too"),
+        (lambda config: config & 0b101 != 0b101, "It was", "48 new trials confirm it"),
+    ],
+)
+def test_the_headline_says_what_the_check_found(
+    fake: Fake,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    passes: Callable[[int], bool],
+    opens: str,
+    found: str,
+) -> None:
+    """The search names the planted pair, changes 1 and 3. Then the fresh trials decide."""
+    fake.check = passes
+    assert main(command(tmp_path, "--confirm-repeats", "1")) == 0
+    printed, page = capsys.readouterr().out, source(tmp_path)
+    assert f'\n{opens}: model and prompt section "Finishing", only together\n' in printed
+    title, _, support = page.partition("<h1>")[2].partition("</h1>")
+    assert title.startswith(f"{opens} the <b>model</b> and the")
+    assert found in Page(support.partition("</div>")[0]).text
+    assert ('<main class="doubt">' in page) is (opens == "It may have been")
+    assert ("confirm it" in support.partition("</div>")[0]) is (opens == "It was")
+
+
+@pytest.mark.parametrize("count", [1, 2])
+def test_a_run_with_one_or_two_changes_ends_with_a_report(
+    fake: Fake, tmp_path: Path, capsys: pytest.CaptureFixture[str], count: int
+) -> None:
+    for name in ("good", "bad"):
+        (tmp_path / f"{name}.yaml").write_text(
+            f"import_path: blamebox.scripted:ScriptedAgent\nmodel: scripted/{name}\n"
+            + (f'version: "{name}-1"\n' if count == 2 else "")
+            + 'settings: {tasks_dir: bench/tasks, weakness: {either: ["model=scripted/bad"]}}\n'
+        )
+    configs = {name: str(tmp_path / f"{name}.yaml") for name in ("good", "bad")}
+    assert main(command(tmp_path / "run", **configs)) == 0
+    printed, page = capsys.readouterr().out, source(tmp_path / "run")
+    assert f"{count} change{'s' * (count - 1)} between good and bad" in printed
+    assert "It was: model\nConfirmed." in printed
+    assert "It was the model" in Page(page).text
+    data = replayed(tmp_path / "run")
+    assert sum(band[-1] for band in data["bands"]) == pytest.approx(1, abs=1e-3)
+    assert page.count("<div class=duel>") == count  # one change: both comparisons are the same
+
+
+def test_the_report_can_be_watched_while_the_run_is_going(
+    fake: Fake, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("blamebox.cli.LIVE_EVERY", 0)
+    seen: list[str] = []
+
+    def look(launch: Launch) -> bool:
+        seen.append(source(tmp_path))
+        return False
+
+    fake.crash = look
+    assert main(command(tmp_path)) == 0
+    assert all('<main class="live">' in page and "Still running" in page for page in seen)
+    assert "No trial has finished yet" in seen[0]
+    assert "docs-search" in seen[0]  # the changes are known before the first trial
+    assert "new trials are checking its answer" in seen[-1]
+    counts = [int(n) for page in seen for n in re.findall(r"(\d+) trials finished so far", page)]
+    assert counts == sorted(counts)
+    assert len(set(counts)) > 15
+    assert "live" not in source(tmp_path).partition("<main")[2].partition(">")[0]
+
+
+def test_a_stopped_run_leaves_a_page_that_says_so(
+    fake: Fake, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def stop(launch: Launch) -> bool:
+        if len(fake.launched) == 30:
+            signal.raise_signal(signal.SIGINT)  # what Ctrl-C does
+        return False
+
+    fake.crash = stop
+    # A shell makes the programs it runs in the background deaf to this signal.
+    before = signal.signal(signal.SIGINT, signal.default_int_handler)
+    try:
+        assert main(command(tmp_path)) == 130
+    finally:
+        signal.signal(signal.SIGINT, before)
+    assert "Not finished yet" in source(tmp_path)
+    assert '<main class="live">' not in source(tmp_path)
+
+
+def test_without_an_answer_the_chart_starts_with_the_top_of_the_list(
+    fake: Fake, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(command(tmp_path, "--max-trials", "140")) == 0
+    printed = capsys.readouterr().out
+    text, data = Page(source(tmp_path)).text, replayed(tmp_path)
+    assert "Can't tell which change it was" in text
+    assert data["bands"][0] == data["changes"][0]  # one number for the first, in both places
+    for step in range(len(data["trials"])):
+        assert sum(band[step] for band in data["bands"]) == pytest.approx(1, abs=1e-3)
+    said = re.findall(r"The likeliest to be involved: [^.]*", printed)
+    assert said
+    assert said[-1] in text  # the terminal and the page give the same leads
+    assert "enough to blame it" not in text

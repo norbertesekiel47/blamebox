@@ -5,15 +5,27 @@ import asyncio
 import math
 import shlex
 import sys
+import time
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
-from blamebox.config import Change, Config, ConfigError, Mix, compare, load, mix, short, tie
+from blamebox.config import (
+    Change,
+    Config,
+    ConfigError,
+    Mix,
+    compare,
+    load,
+    mix,
+    mix_name,
+    short,
+    tie,
+)
 from blamebox.engine import Belief, Outcome, Settings, Trial, Verdict
-from blamebox.explanations import Kind, build_space
+from blamebox.explanations import Explanation, Kind, build_space
 from blamebox.runner import (
     Budget,
     Launch,
@@ -32,9 +44,13 @@ from blamebox.search import (
     NOTHING_MUCH,
     ONLY_HERE,
     Confirmation,
+    Standing,
+    chance,
     confirm,
     confirmation_size,
+    counted,
     hardest_hit,
+    likeliest,
     raise_it,
     search,
     sentence,
@@ -203,7 +219,9 @@ def _arguments() -> argparse.ArgumentParser:
             help="treat these changes, by their number in the plan, as one. For parts that only "
             "work together. Can be given more than once",
         )
-        command.add_argument("--seed", type=int, default=0)
+        command.add_argument(
+            "--seed", type=int, default=0, help="breaks ties between equal trials (default 0)"
+        )
         if name == "run":
             command.add_argument("--out", type=Path, required=True, help="folder for this run")
     report = commands.add_parser("report", help="write the HTML report of a run again")
@@ -241,26 +259,32 @@ def refusal(study: Study) -> str | None:
 
 def plan(study: Study) -> str:
     each, labels = study.dollars_per_trial, [short(c.label, 44) for c in study.changes]
+    paid = int(study.max_dollars / each + 1e-9)
+    search_trials = min(study.search_trials, max(0, paid - study.confirm_trials))
     width = max(map(len, labels))
-    lines = [f"{len(study.changes)} changes between good and bad"]
+    lines = [f"{counted(len(study.changes), 'change')} between good and bad"]
     lines += [
         f"  {i:>2}  {label:{width}}  {c.detail}"
         for i, (label, c) in enumerate(zip(labels, study.changes, strict=True), 1)
     ]
     rows = (
         ("opening, good and bad", 2 * len(study.tasks)),
-        ("whole search", study.search_trials),
+        ("whole search", search_trials),
         ("confirming the culprit", study.confirm_trials),
     )
     caps = f"{study.max_trials} trials or ${study.max_dollars:.2f}"
     lines += [
         "",
-        f"{len(study.tasks)} tasks, {2 ** len(study.changes)} possible mixes of the two configs",
+        f"{counted(len(study.tasks), 'task')}, "
+        f"{2 ** len(study.changes):,} possible mixes of the two configs",
         "",
         f"{'Trials':26}{'at most':>9}{f'at ${each:.2f} each':>17}",
         *(f"  {label:24}{count:>9}{f'${count * each:.2f}':>17}" for label, count in rows),
         "",
-        f"It stops at {caps}, whichever comes first.",
+        f"It stops at {caps}, whichever comes first."
+        + (
+            f" At ${each:.2f} each, that is after {paid} trials." if paid < study.max_trials else ""
+        ),
         "A search usually ends well before its cap, as soon as one explanation is 97% likely.",
     ]
     return "\n".join(lines)
@@ -272,20 +296,36 @@ def leader(belief: Belief, study: Study) -> str:
         return "nothing stands out yet"
     explanation = build_space(len(study.changes)).explanations[top]
     names = [c.label for c in study.changes]
-    return f"{100 * belief.probability[top]:3.0f}%  {explanation.describe(names)}"
+    return f"{chance(belief.probability[top]):>4}  {explanation.describe(names)}"
 
 
-def verdict_text(verdict: Verdict, study: Study) -> str:
+def verdict_text(verdict: Verdict, study: Study, blame: str) -> str:
+    """The answer in one line. `blame` opens it: how sure the check left us of the culprit."""
     names = [c.label for c in study.changes]
     if verdict.outcome is Outcome.NAMED and verdict.explanation:
         extra = f", and {CRASHES}" if verdict.reason == CRASHES else ""
-        return f"It was: {verdict.explanation.describe(names)}{extra}"
+        return f"{blame}: {verdict.explanation.describe(names)}{extra}"
     if verdict.outcome is Outcome.NO_REGRESSION:
         text = f"No regression: {NOTHING_MUCH}"
         if verdict.explanation and verdict.explanation.kind is Kind.SPLIT:
             text += ". " + NEED_EACH_OTHER.format(*(names[c] for c in verdict.explanation.changes))
         return text
     return f"Can't tell: {verdict.reason}"
+
+
+def ending(saved: dict[str, Any]) -> str:
+    """What the terminal says last, from the saved verdict."""
+    lines = [saved["text"], saved["likeliest"] and sentence(saved["likeliest"]), saved["advice"]]
+    if saved["confirmation"]:
+        said = (saved["confirmation_result"], saved["confirmation_cut_short"])
+        lines.append(" ".join(sentence(s) for s in said if s))
+        for c in saved["confirmation"].values():
+            drop, low, high = (100 * x for x in c["drop"])
+            size = f"{drop:.0f} points lower" if low > 0 else "no clear drop"
+            lines.append(f"  {c['question']}: {size}, between {low:.0f} and {high:.0f}")
+    if saved["narrow"]:
+        lines.append(ONLY_HERE.format(" and ".join(saved["narrow"])))
+    return "\n".join(filter(None, lines))
 
 
 def check_same_run(before: dict[str, Any], now: dict[str, Any], out: Path) -> None:
@@ -306,21 +346,53 @@ def check_same_run(before: dict[str, Any], now: dict[str, Any], out: Path) -> No
             )
 
 
+LIVE_EVERY = 2.0
+"""Seconds between two versions of the report while a run is going."""
+
+
+def finished(out: Path, described: dict[str, Any]) -> dict[str, Any] | None:
+    """The saved verdict, if this run has already ended within the same limits."""
+    if not (out / "run.json").exists():
+        return None
+    before = read_json(out / "run.json")
+    check_same_run(before, described, out)
+    done = (out / "verdict.json").exists() and before["settings"] == described["settings"]
+    return read_json(out / "verdict.json") if done else None
+
+
 async def run(study: Study, out: Path, command: str = "") -> Verdict:
     from blamebox.harbor_trials import executor, remove_leftovers
+    from blamebox.report import write_report
 
     described = study.describe()
-    if (out / "run.json").exists():
-        check_same_run(read_json(out / "run.json"), described, out)
+    before = finished(out, described)
     out.mkdir(parents=True, exist_ok=True)
     log = Log(out / "results.jsonl")
+    if before and not log.lost():
+        spent = f"{counted(before['trials'], 'trial')} and ${before['dollars']:.2f}"
+        print(f"This run is finished, after {spent}. Nothing new was run.\n\n{ending(before)}")
+        log.close()
+        cause = (
+            Explanation(Kind(before["kind"]), tuple(before["changes"])) if before["kind"] else None
+        )
+        outcome = Outcome(before["outcome"])
+        return Verdict(outcome, cause, before["probability"], before["reason"])
     versions = {p: version(p) for p in ("blamebox", "harbor")}
     save_json(out / "run.json", {**described, "versions": versions, "command": command})
+    (out / "verdict.json").unlink(missing_ok=True)
+    written = time.monotonic()
+    print(f"Watch it in {write_report(out, live=True)}")
 
     def show(launch: Launch, outcome: TrialOutcome) -> None:
+        nonlocal written
         result = {True: "pass", False: "fail", None: "crash"}[outcome.passed]
         why = f"  {', '.join(outcome.exceptions)}" if outcome.exceptions else ""
-        print(f"    {result:5}  config {launch.config:<5} {launch.task}{why}", flush=True)
+        name = mix_name(launch.config, len(study.changes))
+        print(f"    {result:5}  {name:{12 + 3 * (len(study.changes) // 2)}}  {launch.task}{why}")
+        sys.stdout.flush()
+        if time.monotonic() - written >= LIVE_EVERY:
+            write_report(out, live=True)
+            written = time.monotonic()
 
     budget = Budget(study.search_trials, study.search_dollars, study.dollars_per_trial)
     runner = Runner(
@@ -339,57 +411,56 @@ async def run(study: Study, out: Path, command: str = "") -> Verdict:
         print(f"Carrying on after {budget.trials} trials and ${budget.spent:.2f}.{cut_off}")
         remove_leftovers(lost)
 
+    likely = ""
+
     def on_step(history: list[Trial], belief: Belief) -> None:
+        nonlocal likely
+        likely = likeliest(belief, [c.label for c in study.changes])
         print(f"{len(history):4} trials  ${budget.spent:6.2f}  {leader(belief, study)}", flush=True)
 
     settings = study.settings()
     verdict, history = await search(runner, settings, on_step)
-    print("\n" + verdict_text(verdict, study))
-    if more := raise_it(verdict.reason, described["settings"], len(study.tasks)):
-        print(more)
     confirmation: Confirmation | None = None
     narrow: list[str] = []
     crashes = verdict.reason == CRASHES
     if verdict.outcome is Outcome.NAMED and verdict.explanation and not crashes:
         budget.max_trials, budget.max_dollars = study.max_trials, study.max_dollars
-        print(f"\nConfirming with {study.confirm_trials} fresh trials")
+        print("\n" + verdict_text(verdict, study, "The search blames"))
+        print(f"Checking that with {study.confirm_trials} fresh trials")
         confirmation = await confirm(runner, verdict.explanation, settings, study.confirm_repeats)
-        print(" ".join(sentence(s) for s in (confirmation.result, confirmation.cut_short) if s))
-        for c in (confirmation.adding, confirmation.removing, confirmation.leftover):
-            drop, low, high = (100 * x for x in c.drop)
-            size = f"{drop:.0f} points lower" if c.holds else "no clear drop"
-            print(f"  {c.question}: {size}, between {low:.0f} and {high:.0f}")
-        if not confirmation.adding.holds and not confirmation.removing.holds:
+        if confirmation.standing is Standing.OPEN:
             hit = hardest_hit(history, verdict.explanation, len(study.tasks))
             narrow = [study.tasks[t].name for t in hit]
-        if narrow:
-            print(ONLY_HERE.format(" and ".join(narrow)))
-    save_json(
-        out / "verdict.json",
-        {
-            "outcome": verdict.outcome,
-            "kind": verdict.explanation.kind if verdict.explanation else None,
-            "changes": list(verdict.explanation.changes) if verdict.explanation else [],
-            "probability": verdict.probability,
-            "reason": verdict.reason,
-            "text": verdict_text(verdict, study),
-            "confirmation": {
-                side: {**asdict(c), "drop": c.drop}
-                for side, c in (
-                    ("adding", confirmation.adding),
-                    ("removing", confirmation.removing),
-                    ("leftover", confirmation.leftover),
-                )
-            }
-            if confirmation
-            else None,
-            "confirmation_result": confirmation.result if confirmation else None,
-            "confirmation_cut_short": confirmation.cut_short if confirmation else None,
-            "narrow": narrow,
-            "trials": budget.trials,
-            "dollars": budget.spent,
-        },
-    )
+    standing = confirmation.standing if confirmation else Standing.CONFIRMED
+    unsure = verdict.outcome is Outcome.CANT_TELL and any(t.passed is not None for t in history)
+    saved = {
+        "outcome": verdict.outcome,
+        "kind": verdict.explanation.kind if verdict.explanation else None,
+        "changes": list(verdict.explanation.changes) if verdict.explanation else [],
+        "probability": verdict.probability,
+        "reason": verdict.reason,
+        "standing": standing,
+        "text": verdict_text(verdict, study, standing),
+        "likeliest": likely if unsure else "",
+        "advice": raise_it(verdict.reason, described["settings"], len(study.tasks)),
+        "confirmation": {
+            side: {**asdict(c), "drop": c.drop}
+            for side, c in (
+                ("adding", confirmation.adding),
+                ("removing", confirmation.removing),
+                ("leftover", confirmation.leftover),
+            )
+        }
+        if confirmation
+        else None,
+        "confirmation_result": confirmation.result if confirmation else None,
+        "confirmation_cut_short": confirmation.cut_short if confirmation else None,
+        "narrow": narrow,
+        "trials": budget.trials,
+        "dollars": budget.spent,
+    }
+    save_json(out / "verdict.json", saved)
+    print("\n" + ending(saved))
     log.close()
     return verdict
 
@@ -433,6 +504,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"blamebox: {_plain(error)}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:
+        if args.command == "run" and (args.out / "run.json").exists():
+            from blamebox.report import write_report
+
+            write_report(args.out)  # so that the page no longer says that the run is going
         print("\nStopped. Run the same command again to carry on.", file=sys.stderr)
         return 130
 

@@ -144,6 +144,14 @@ def _bigger_rows(present: npt.NDArray[np.bool_]) -> Iterator[npt.NDArray[np.bool
             yield lead | (p ^ q)
 
 
+def involved(probability: npt.NDArray[np.float64], changes: int) -> npt.NDArray[np.float64]:
+    """The chance of each change to be part of the cause, alone or with another."""
+    causes = build_space(changes).explanations
+    part = np.array([[c in cause.changes for cause in causes] for c in range(changes)], float)
+    chances: npt.NDArray[np.float64] = part @ probability
+    return chances
+
+
 @lru_cache(maxsize=16)
 def build_space(changes: int) -> Space:
     if not 1 <= changes <= MAX_CHANGES:

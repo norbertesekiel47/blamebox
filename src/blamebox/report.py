@@ -1,12 +1,8 @@
-"""Writes a finished or stopped run as one static HTML page. No server, no network, no build step.
-
-Everything is worked out again from the run's own files, so the page cannot disagree with them.
-"""
+"""Writes a finished, stopped or running run as one static HTML page. No server and no network."""
 
 import json
 import re
 from collections import Counter, defaultdict
-from dataclasses import dataclass
 from html import escape
 from importlib.resources import files
 from pathlib import Path
@@ -15,196 +11,96 @@ from typing import Any
 
 import numpy as np
 
-from blamebox.config import TIED, ConfigError, short
-from blamebox.engine import Belief, Settings, Trial, infer
-from blamebox.explanations import NO_REGRESSION, Explanation, Kind, build_space
-from blamebox.runner import Launch, Outcome, read_json, read_log
+from blamebox.config import short
+from blamebox.explanations import Kind
+from blamebox.reading import RESULT, Chart, Mixes, Run, chart, mixes, read_run, split_label
+from blamebox.runner import Launch, save_text
 from blamebox.search import (
-    CRASHES,
     NEED_EACH_OTHER,
     NOTHING_MUCH,
     ONLY_HERE,
-    raise_it,
+    Standing,
+    chance,
+    counted,
+    likeliest,
     sentence,
 )
 
-RESULT = {True: "pass", False: "fail", None: "crash"}
 WORDS = {"pass": "Passed", "fail": "Failed", "crash": "Crashed", "lost": "Cut off"}
 
-
-@dataclass(frozen=True)
-class Run:
-    """A run folder, read back."""
-
-    folder: Path
-    about: dict[str, Any]
-    settings: Settings
-    verdict: dict[str, Any] | None
-    log: list[tuple[Launch, Outcome | None]]
-    beliefs: list[tuple[int, Belief]]
-    """After each batch of the search: how many trials there were, and what they said."""
-
-    @property
-    def labels(self) -> list[str]:
-        return [c["label"] for c in self.about["changes"]]
-
-    @property
-    def about_crashes(self) -> bool:
-        """The verdict answers "what makes it crash?". Then the whole page does."""
-        return bool(self.verdict and self.verdict["reason"] == CRASHES)
-
-    @property
-    def good_word(self) -> str:
-        return "finished" if self.about_crashes else "passed"
-
-    @property
-    def nothing_worse(self) -> bool:
-        return bool(self.verdict and self.verdict["kind"] in (Kind.NONE, Kind.SPLIT))
-
-    @property
-    def involved(self) -> list[list[float]]:
-        """After each batch, the chance of each change to be part of the cause."""
-        explanations = build_space(len(self.labels)).explanations
-        part = np.array([[c in e.changes for e in explanations] for c in range(len(self.labels))])
-        return [(part @ belief.probability).tolist() for _, belief in self.beliefs]
-
-    @property
-    def order(self) -> list[int]:
-        """The changes as the page shows them everywhere: blamed first, then the likeliest."""
-        final = self.involved[-1]
-        rest = [c for c in range(len(self.labels)) if c not in self.culprits]
-        if not self.nothing_worse:
-            rest.sort(key=lambda c: -round(final[c], 2))
-        return [*self.culprits, *rest]
-
-    @property
-    def fresh(self) -> int:
-        """Trials run to confirm, after the search had ended."""
-        return sum(launch.phase == "confirm" for launch, _ in self.log)
-
-    @property
-    def dollars(self) -> float:
-        if self.verdict:
-            return float(self.verdict["dollars"])
-        return sum(o.cost or 0 for _, o in self.log if o)
-
-    @property
-    def culprits(self) -> tuple[int, ...]:
-        named = self.verdict and self.verdict["kind"] != Kind.SPLIT
-        return tuple(self.verdict["changes"]) if self.verdict and named else ()
-
-
-def read_run(folder: Path) -> Run:
-    if not (folder / "run.json").is_file():
-        raise ConfigError(f"{folder} is not the folder of a run. It has no run.json")
-    about, path = read_json(folder / "run.json"), folder / "verdict.json"
-    verdict = read_json(path) if path.exists() else None
-    log = read_log(folder / "results.jsonl") if (folder / "results.jsonl").exists() else []
-    tasks = about["tasks"]
-    settings = Settings(len(about["changes"]), len(tasks), about["settings"]["max_trials"])
-    run = Run(folder, about, settings, verdict, log, [])
-    batches: dict[int, list[Trial]] = defaultdict(list)
-    for launch, outcome in log:
-        if launch.phase == "search" and outcome:
-            good = outcome.passed is not None if run.about_crashes else outcome.passed
-            batches[launch.batch].append(Trial(launch.config, tasks.index(launch.task), good, 0.0))
-    history: list[Trial] = []
-    run.beliefs.append((0, infer(history, settings)))
-    for number in sorted(batches):
-        history = [*history, *batches[number]]
-        run.beliefs.append((len(history), infer(history, settings)))
-    return run
-
-
-def _split(label: str) -> tuple[str, str]:
-    """`skill "review"` is of the kind skill and called review. `model` is just the model."""
-    if TIED in label:
-        kinds, names = zip(*map(_split, label.split(TIED)), strict=True)
-        return " and ".join(kind for kind in kinds if kind), " and ".join(names)
-    kind, quote, name = label.partition(' "')
-    return ("", kind) if not quote else (kind, name.removesuffix('"'))
-
-
-# --- Words -----------------------------------------------------------------------------------
-
-
-def _chance(p: float) -> str:
-    """Never 0% or 100%. No number of trials makes the search that sure."""
-    return ">99%" if p > 0.99 else "<1%" if p < 0.01 else f"{100 * p:.0f}%"
-
-
-def _count(n: int, thing: str) -> str:
-    return f"{n:,} {thing}{'' if n == 1 else 's'}"
+# --- Words -------------------------------------------------------------------------------------
 
 
 def _breakable(name: str) -> str:
     """A long name may wrap after a separator, before it has to break inside a word."""
-    return re.sub(r"([/_.-])(?=\w)", r"\1<wbr>", escape(name))
+    broken = re.sub(r"([/_.-])(?=\w{4})", r"\1<wbr>", escape(name))
+    # A browser would leave the end of `small-2` alone on the next line.
+    return re.sub(r"\w+-\w{1,3}\b", r"<span class=option>\g<0></span>", broken)
 
 
 def _headline(run: Run) -> tuple[str, str]:
-    """The verdict in one sentence, and what backs it up."""
+    """The verdict in one sentence, and what backs it up. Both say what the check found."""
     v, names = run.verdict, [f"the <b>{escape(run.labels[c])}</b>" for c in run.culprits]
-    searched = run.beliefs[-1][0]
     if v is None:
-        return "Not finished yet", _so_far(run)
-    chance = _chance(v["probability"]).replace(">", "more than ")
-    alone = " to be the only cause," if v["kind"] == Kind.ONE else ""
-    sure = f"{chance} likely{alone} after {_count(searched, 'trial')}"
-    sure = sure[:1].upper() + sure[1:]
-    sure += f", then checked with {run.fresh} new ones." if run.fresh else "."
+        return "Still running" if run.live else "Not finished yet", _so_far(run)
+    searched, likely = counted(run.beliefs[-1][0], "trial"), chance(v["probability"])
+    likely = likely.replace(">", "more than ")
+    sure = sentence(f"{likely} likely after {searched}")
     if run.nothing_worse:
         both = (f"<b>{escape(run.labels[c])}</b>" for c in v["changes"])
         needed = f" {sentence(NEED_EACH_OTHER.format(*both))}" if v["changes"] else ""
         return "Nothing got worse", f"{sure} {sentence(NOTHING_MUCH)}{needed}"
     if not names:
-        said = [escape(v["reason"][:1].upper() + v["reason"][1:]) + "."]
-        said[0] = said[0].replace("the exceptions", '<a href="#crashed">the exceptions</a>')
-        if any(o and o.passed is not None for _, o in run.log):
-            said.append(_likeliest(run))
-        if more := raise_it(v["reason"], run.about["settings"], len(run.about["tasks"])):
-            said.append(re.sub(r"(--\S+ [\d.]*\d)", r"<code class=option>\1</code>", escape(more)))
-        return "Can't tell which change it was", " ".join(said)
+        said = sentence(escape(v["reason"]))
+        said = said.replace("the exceptions", '<a href="#crashed">the exceptions</a>')
+        advice = re.sub(r"(--\S+ [\d.]*\d)", r"<code class=option>\1</code>", escape(v["advice"]))
+        suspects = sentence(escape(v["likeliest"])) if v["likeliest"] else ""
+        return "Can't tell which change it was", " ".join(filter(None, [said, suspects, advice]))
     if run.about_crashes:
         return f"It was {names[0]}", f"{_crashed_with_it(run)} {sure} A crash is not checked again."
     title = {
-        Kind.ONE: "It was {0}",
-        Kind.TOGETHER: "It was {0} and {1}, together",
-        Kind.EITHER: "It was {0}, and also {1}",
+        Kind.ONE: "{0}",
+        Kind.TOGETHER: "{0} and {1}, together",
+        Kind.EITHER: "{0}, and also {1}",
     }[Kind(v["kind"])].format(*names)
-    pair = {
+    title = f"{v['standing']} {title}"
+    new = counted(run.fresh, "new trial")
+    if run.standing is Standing.OPEN:
+        return title, (
+            f"The search was {likely} sure after {searched}, but {new} showed no clear drop."
+        )
+    if run.standing is not Standing.CONFIRMED:
+        found = v["confirmation_result"].partition(": ")[2]
+        return title, f"The search was {likely} sure after {searched}. In {new}, {escape(found)}."
+    said = {
         Kind.TOGETHER: "Neither does harm without the other. ",
         Kind.EITHER: "Each does harm alone, so undoing only one is not enough. ",
     }.get(Kind(v["kind"]), "")
-    return title, pair + sure
+    only = " to be the only cause" if v["kind"] == Kind.ONE else ""
+    return title, said + sentence(f"{likely} likely{only} after {searched}, and {new} confirm it")
 
 
 def _so_far(run: Run) -> str:
     done = sum(outcome is not None for _, outcome in run.log)
     open_ = len(run.log) - done
-    said = f"{_count(done, 'trial')} finished so far" if done else "No trial has finished yet"
+    said = f"{counted(done, 'trial')} finished so far" if done else "No trial has finished yet"
     said += f", and {open_} still running or cut off." if open_ else "."
-    if done:
-        said += f" {_likeliest(run)}"
+    if run.fresh:
+        said += " The search has ended, and new trials are checking its answer."
+    if run.learned:
+        said += f" {sentence(escape(likeliest(run.beliefs[-1][1], run.labels)))}"
+    if run.live:
+        return f"{said} This page renews itself. If the run stops, the same command carries on."
     again = run.about.get("command")
-    return f"{said} Run the same command to carry on" + (
-        f": <code>{escape(again)}</code>" if again else "."
+    if not again:
+        return f"{said} If it has stopped, run the same command to carry on."
+    # On the page, a line may only end between two options.
+    first, *options = again.split(" --")
+    parts = [escape(first), *(f"<span class=option>--{escape(o)}</span>" for o in options)]
+    return (
+        f"{said} If it has stopped, carry on with this:</p>"
+        f"<p class=command><code>{' '.join(parts)}</code>"
     )
-
-
-def _suspects(run: Run) -> list[int]:
-    """While nothing is blamed: the changes with a fair chance to be involved, likeliest first."""
-    return [c for c in run.order if run.involved[-1][c] >= 0.25]
-
-
-def _likeliest(run: Run) -> str:
-    """The suspects in words, with the numbers that the list of changes shows."""
-    final = run.involved[-1]
-    named = [f"{escape(run.labels[c])} ({_chance(final[c])})" for c in _suspects(run)[:3]]
-    if not named:
-        return "No change stands out."
-    listed = " and ".join(filter(None, [", ".join(named[:-1]), named[-1]]))
-    return f"The likeliest to be involved: {listed}."
 
 
 def _crashed_with_it(run: Run) -> str:
@@ -215,7 +111,7 @@ def _crashed_with_it(run: Run) -> str:
     most = f" with {escape(kinds.most_common(1)[0][0])}" if kinds else ""
     return (
         f"With it the agent crashes instead of finishing: {len(crashed)} of "
-        f'{_count(len(having), "trial")} <a href="#crashed">crashed{most}</a>.'
+        f'{counted(len(having), "trial")} <a href="#crashed">crashed{most}</a>.'
     )
 
 
@@ -227,7 +123,7 @@ def _cost(run: Run) -> str:
     minutes = sum(o.seconds for _, o in run.log if o) / 60
     unknown = sum(o is None or o.cost is None for _, o in run.log)
     guess = (
-        f" That is partly an estimate: {_count(unknown, 'trial')} reported no cost, and each "
+        f" That is partly an estimate: {counted(unknown, 'trial')} reported no cost, and each "
         f"counts as about ${settings['dollars_per_trial']:.2f}."
         if unknown
         else ""
@@ -237,69 +133,12 @@ def _cost(run: Run) -> str:
         if run.dollars > settings["max_dollars"]
         else ""
     )
-    time = _count(round(minutes), "minute") if minutes >= 1 else "Less than a minute"
+    time = counted(round(minutes), "minute") if minutes >= 1 else "Less than a minute"
     return f"""
-  <p class=cost><strong>{_count(len(run.log), "trial")}</strong> of at most
+  <p class=cost><strong>{counted(len(run.log), "trial")}</strong> of at most
   {settings["max_trials"]}, in {mixes} of the {2 ** len(run.labels):,} possible mixes.
   <strong>${run.dollars:.2f}</strong> of at most ${settings["max_dollars"]:.2f}{over}.
   <strong>{time}</strong> of agent time, with {settings["parallel"]} trials at once.{guess}</p>"""
-
-
-@dataclass(frozen=True)
-class Mixes:
-    """Every config that ran, grouped by whether it holds the culprit, each with its own name."""
-
-    groups: list[tuple[str, list[int]]]
-    names: dict[int, str]
-    tally: dict[tuple[int, str], Counter[str]]
-    """What happened to a config in the search and in the check afterwards."""
-    good: tuple[str, ...]
-    counted: tuple[str, ...]
-    """Which results are good, and which count at all. A crash counts only if it is the question."""
-
-    def count(self, configs: list[int], phase: str = "") -> tuple[int, int]:
-        """Good results and all that count, in one phase or in both."""
-        phases = [phase] if phase else ["search", "confirm"]
-        counts = [self.tally[c, p] for c in configs for p in phases]
-        return (
-            sum(count[result] for count in counts for result in self.good),
-            sum(count[result] for count in counts for result in self.counted),
-        )
-
-
-def _mixes(run: Run) -> Mixes:
-    tally: dict[tuple[int, str], Counter[str]] = defaultdict(Counter)
-    trials: Counter[int] = Counter()
-    for launch, outcome in run.log:
-        tally[launch.config, launch.phase][RESULT[outcome.passed] if outcome else "lost"] += 1
-        trials[launch.config] += 1
-    k, guilty = len(run.labels), sum(1 << c for c in run.culprits)
-    bad = 2**k - 1
-    # Most trials first, which puts the good and the bad config at the top of their groups.
-    everything = sorted(trials, key=lambda c: (-trials[c], c))
-    groups = [("", everything)]
-    names = {0: "Good config", bad: "Bad config"}
-    for c in range(k):
-        names.setdefault(1 << c, f"Good plus {_split(run.labels[c])[1]}")
-        names.setdefault(bad ^ 1 << c, f"Bad without {_split(run.labels[c])[1]}")
-    if run.verdict and run.culprits:
-        kind = Kind(run.verdict["kind"])
-        if len(run.culprits) == 2:
-            names[guilty], names[bad ^ guilty] = "Good plus both", "Bad without both"
-        broken = [c for c in everything if Explanation(kind, run.culprits).breaks(c)]
-        without, having = {
-            Kind.ONE: ("Without it", "With it"),
-            Kind.TOGETHER: ("With one or neither", "With both"),
-            Kind.EITHER: ("With neither", "With at least one"),
-        }[kind]
-        groups = [(without, [c for c in everything if c not in broken]), (having, broken)]
-    for c in everything:
-        on = c.bit_count()
-        near = f"Good plus {on} changes" if 2 * on <= k else f"Bad without {k - on} changes"
-        names.setdefault(c, near)
-    if run.about_crashes:
-        return Mixes(groups, names, tally, ("pass", "fail"), ("pass", "fail", "crash", "lost"))
-    return Mixes(groups, names, tally, ("pass",), ("pass", "fail"))
 
 
 def _switches(run: Run, config: int) -> str:
@@ -314,7 +153,7 @@ def _switches(run: Run, config: int) -> str:
     return f'<span class=switches role=img aria-label="{escape(says)}">{cells}</span>'
 
 
-def _comparison(run: Run, mixes: Mixes, c: dict[str, Any], healthy: int, harmed: int) -> str:
+def _comparison(run: Run, ran: Mixes, c: dict[str, Any], healthy: int, harmed: int) -> str:
     """Two pass rates and the interval of the drop between them, on one 0 to 100 line."""
     (hits, total), (hits_bad, total_bad) = c["healthy"], c["harmed"]
     if not total or not total_bad:
@@ -332,7 +171,7 @@ def _comparison(run: Run, mixes: Mixes, c: dict[str, Any], healthy: int, harmed:
     def arm(config: int, kind: str, passed: int, of: int) -> str:
         return (
             f"<li><i class='key {kind}'></i>"
-            f"<span class=name>{_breakable(mixes.names[config])}</span>"
+            f"<span class=name>{_breakable(ran.names[config])}</span>"
             f"{_switches(run, config)}<b>{passed} of {of} passed</b></li>"
         )
 
@@ -348,158 +187,164 @@ def _comparison(run: Run, mixes: Mixes, c: dict[str, Any], healthy: int, harmed:
 </div>"""
 
 
-def _confirmation(run: Run, mixes: Mixes) -> str:
+def _confirmation(run: Run, ran: Mixes) -> str:
     c = run.verdict and run.verdict["confirmation"]
     if not run.verdict or not c:
         return ""
-    short, _, meaning = run.verdict["confirmation_result"].partition(": ")
-    said = [sentence(s) for s in (meaning, run.verdict["confirmation_cut_short"]) if s]
+    result = run.verdict["confirmation_result"].partition(": ")[0]
+    said = [sentence(run.verdict["confirmation_cut_short"] or "")[:-1]]
     if run.verdict["narrow"]:
         said.append(ONLY_HERE.format(" and ".join(run.verdict["narrow"])))
-    more = "".join(f" {escape(s)}" for s in said)
+    more = "".join(f" {escape(s)}" for s in said if s)
     bad, guilty = 2 ** len(run.labels) - 1, sum(1 << c for c in run.culprits)
+    duels = _comparison(run, ran, c["adding"], 0, guilty)
+    rest = ""
+    if guilty != bad:  # with every change blamed, both comparisons are the same
+        duels += _comparison(run, ran, c["removing"], bad ^ guilty, bad)
+        drop, least, most = (100 * x for x in c["leftover"]["drop"])
+        size = f"{drop:.0f} points lower" if least > 0 else "no clear drop"
+        so = "Something else is broken too." if least > 0 else "No sign of anything else broken."
+        rest = (
+            f"<p class=rest>Good config against {ran.names[bad ^ guilty].lower()}: {size}, "
+            f"between {least:.0f} and {most:.0f}. {so}</p>"
+        )
     return f"""
 <section class=proof>
-  <h2>{escape(short.capitalize())}, on trials the search never saw</h2>
+  <h2>{escape(result.capitalize())}, on trials the search never saw</h2>
   <p class=lead>The search picks whatever looks worst, so its own trials overstate the drop.
   These {run.fresh} were run afterwards, to check it.{more}</p>
-  <div class=duels>
-    {_comparison(run, mixes, c["adding"], 0, guilty)}
-    {_comparison(run, mixes, c["removing"], bad ^ guilty, bad)}
-  </div>
+  <div class=duels>{duels}</div>{rest}
 </section>"""
-
-
-@dataclass(frozen=True)
-class Band:
-    """One explanation, or a group of them, and how likely it was after every batch."""
-
-    name: str
-    look: str
-    share: list[float]
-
-
-def _bands(run: Run) -> tuple[list[Band], float, str]:
-    """What the chart stacks, from the bottom up. They always add up to 100%.
-
-    With it, how high the lowest one has to reach before the search stops, and what that means.
-    """
-    history = np.array([b.probability for _, b in run.beliefs])
-    if run.nothing_worse:
-        fine = [b.nothing_much for _, b in run.beliefs]
-        bands = [
-            Band("nothing got worse, or by too little to matter", "fine", fine),
-            Band("something got worse", "rest", [1 - p for p in fine]),
-        ]
-        return bands, Settings.sure_nothing, "enough to say so"
-    explanations = build_space(len(run.labels)).explanations
-    answer, nothing = int(history[-1].argmax()), explanations.index(NO_REGRESSION)
-    peaks = history[1:].max(axis=0)
-    rivals = [int(i) for i in np.argsort(-peaks) if i not in (answer, nothing)][:2]
-    shown = [
-        (answer, "answer" if run.culprits else "suspect"),
-        *zip(rivals, ("r1", "r2"), strict=True),
-    ]
-    bands = [
-        Band(explanations[i].describe(run.labels), look, history[:, i].tolist())
-        for i, look in shown
-        if i != nothing
-    ]
-    clear = "no change makes it crash" if run.about_crashes else "nothing got worse"
-    top = Band(clear, "fine", history[:, nothing].tolist())
-    rest = 1 - np.sum([b.share for b in (*bands, top)], axis=0)
-    bands += [Band("something else", "rest", np.clip(rest, 0, 1).tolist()), top]
-    return bands, Settings.sure, "enough to blame it"
 
 
 def _changes(run: Run) -> str:
     """Every change with its chance to be involved, the blamed or likeliest first."""
-    final, blamed = run.involved[-1], bool(run.culprits)
-    suspects = _suspects(run)[:2] if not blamed and not run.nothing_worse else []
+    final, rated = run.chances[-1], run.learned and not run.nothing_worse
+    suspects = [c for c in run.order[:2] if final[c] >= 0.25] if rated and not run.culprits else []
     items = ""
     for c in run.order:
-        kind, name = _split(run.labels[c])
+        kind, name = split_label(run.labels[c])
         look = "guilty" if c in run.culprits else "suspect" if c in suspects else ""
-        about = " · ".join(filter(None, [kind, run.about["changes"][c]["detail"]]))
-        chance = (
-            ""
-            if run.nothing_worse
-            else f"<b>{_chance(final[c])}</b>"
+        about = [f"No. {c + 1}", kind, run.about["changes"][c]["detail"]]
+        number = (
+            f"<b>{chance(final[c])}</b>"
             f'<span class=bar><i style="width:{100 * final[c]:.1f}%"></i></span>'
+            if rated
+            else ""
         )
         items += (
             f'<li class="{look}"><i class=switch></i>'
             f'<span class=what title="{escape(run.labels[c])}"><strong>{_breakable(name)}</strong>'
-            f"<span>{_breakable(about)}</span></span>{chance}</li>"
+            f"<span>{_breakable(' · '.join(filter(None, about)))}</span></span>{number}</li>"
         )
-    many = " many" if len(run.labels) > 8 else ""
-    note = "" if run.nothing_worse else "<span>Chance it is involved</span>"
+    many = "many" if len(run.labels) > 8 else ""
+    pairs = ", alone or with another" if len(run.labels) > 1 else ""
+    note = f"<span>Chance it is involved{pairs}</span>" if rated else ""
     return f"""
-    <div class=changes>
-      <h2>{_count(len(run.labels), "change").capitalize()}{note}</h2>
-      <ol class="{many.strip()}">{items}</ol>
-    </div>"""
+  <div class=changes>
+    <h2>{counted(len(run.labels), "change")}{note}</h2>
+    <ol class="{many}">{items}</ol>
+  </div>"""
+
+
+def _areas(drawn: Chart) -> str:
+    """The bands as shapes in a box of 1000 by 1000, each on top of the one before."""
+    last, areas = len(drawn.bands[0].share) - 1, ""
+    base = np.zeros(last + 1)
+    for band in drawn.bands:
+        top = base + np.array(band.share)
+        edge, floor = (
+            [f"{1000 * i / last:.1f},{1000 * (1 - y):.1f}" for i, y in enumerate(line)]
+            for line in (top, base)
+        )
+        areas += f'<polygon class={band.look} points="{" ".join(edge + floor[::-1])}"/>'
+        base = top
+    return areas
+
+
+def _legend(drawn: Chart) -> str:
+    rows = ""
+    for band in drawn.bands:
+        final, peak = band.share[-1], max(band.share[1:])
+        was = ""
+        if band.look in ("r1", "r2") and final < 0.01 <= peak:
+            was = f" <small>({chance(peak)} at its peak)</small>"
+        rows += (
+            f"<li><i class={band.look}></i><b>{chance(final)}</b>"
+            f"<span><span class=cause>{escape(band.name)}</span>{was}</span></li>"
+        )
+    return rows
 
 
 def _replay(run: Run) -> str:
     """The search from the first trial to the last: a stacked chart, a slider, and the changes."""
-    if not any(o and (o.passed is not None or run.about_crashes) for _, o in run.log):
-        return ""  # nothing was learned, so there is nothing to say about any change
-    last = len(run.beliefs) - 1
-    if last < 1:
-        return ""
-    bands, limit, meaning = _bands(run)
-    xs = [n for n, _ in run.beliefs]
-    base, areas = np.zeros(len(xs)), ""
-    for band in bands:
-        top = base + np.array(band.share)
-        edge = [f"{1000 * i / last:.1f},{1000 * (1 - y):.1f}" for i, y in enumerate(top)]
-        floor = [f"{1000 * i / last:.1f},{1000 * (1 - y):.1f}" for i, y in enumerate(base)]
-        areas += f'<polygon class={band.look} points="{" ".join(edge + floor[::-1])}"/>'
-        base = top
-    legend = "".join(
-        f"<li><i class={b.look}></i><b>{_chance(b.share[-1])}</b><span>{escape(b.name)}</span></li>"
-        for b in bands
+    if not run.learned:  # nothing to say about any change yet
+        return f"\n<section class=replay>{_changes(run)}\n</section>"
+    drawn, trials = chart(run), [n for n, _ in run.beliefs]
+    last, opening = len(trials) - 1, 2 * len(run.about["tasks"])
+    lead = drawn.leader(last)
+    now = f"<b>{chance(lead[1])}</b> {escape(lead[0])}" if lead else "Nothing stands out yet"
+    # Until every task has seen the good and the bad config twice, the search runs nothing else.
+    start = next((i for i, n in enumerate(trials) if n >= opening), last)
+    at = 100 * start / last
+    middle = (
+        f'<span style="left:{at:.1f}%">{trials[start]}: mixes start</span>' if 20 < at < 75 else ""
+    )
+    divider = f'<i class=opening style="width:{at:.1f}%"></i>' if start < last else ""
+    limit = (
+        f'<p class=limit style="top:{100 * (1 - drawn.limit):.0f}%">'
+        f"<span>{100 * drawn.limit:.0f}%: {drawn.meaning}</span></p>"
+        if drawn.limit
+        else ""
     )
     rows = "".join(
-        f"<tr><td>{n}</td>" + "".join(f"<td>{_chance(b.share[i])}</td>" for b in bands) + "</tr>"
-        for i, n in enumerate(xs)
+        f"<tr><td>{n}</td>"
+        + "".join(f"<td>{chance(band.share[i])}</td>" for band in drawn.bands)
+        + "</tr>"
+        for i, n in enumerate(trials)
     )
-    heads = "".join(f"<th scope=col>{escape(b.name)}</th>" for b in bands)
+    heads = "".join(f"<th scope=col>{escape(band.name)}</th>" for band in drawn.bands)
     # Only numbers. A label in here could close the script element.
     data = json.dumps(
         {
-            "trials": xs,
-            "bands": [[round(p, 4) for p in b.share] for b in bands],
-            "changes": [[round(row[c], 4) for row in run.involved] for c in run.order],
+            "trials": trials,
+            "start": start if start < last else 0,
+            "bands": [[round(p, 4) for p in band.share] for band in drawn.bands],
+            "changes": [[round(row[c], 4) for row in run.chances] for c in run.order],
         }
     )
-    opening = 2 * len(run.about["tasks"])
+    note = (
+        f"<p class=note>The first {opening} trials only compare good with bad, so no change can "
+        "stand out before that.</p>"
+        if len(run.labels) > 1
+        else ""
+    )
+    heading = "How it made up its mind" if run.culprits or run.nothing_worse else "How far it got"
+    heading = "What it thinks so far" if run.live else heading
     return f"""
 <section class=replay>
   <div class=story>
-    <h2>How it made up its mind</h2>
+    <h2>{heading}<button type=button>Replay</button></h2>
+    <p class=now><span>After <b>{trials[-1]}</b> trials</span><strong>{now}</strong></p>
     <div class=plot>
-      <svg viewBox="0 0 1000 1000" preserveAspectRatio=none aria-hidden=true>{areas}</svg>
-      <p class=limit style="top:{100 * (1 - limit):.0f}%">{100 * limit:.0f}%: {meaning}</p>
+      <svg viewBox="0 0 1000 1000" preserveAspectRatio=none aria-hidden=true>{_areas(drawn)}</svg>
+      {divider}{limit}
       <i class=cursor></i>
       <span class=y style="top:0">100%</span><span class=y style="top:50%">50%</span>
       <span class=y style="top:100%">0%</span>
     </div>
     <input type=range min=0 max={last} value={last} aria-label="Replay the search">
-    <div class=time>
-      <button type=button>Replay</button>
-      <p>After <b>{xs[-1]}</b> of {xs[-1]} search trials</p>
-    </div>
-    <ul class=bands>{legend}</ul>
+    <p class=axis><span style="left:0">0</span>{middle}
+    <span style="left:100%">{trials[-1]}</span></p>
+    {note}
+  </div>{_changes(run)}
+  <div class=names>
+    <ul class=bands>{_legend(drawn)}</ul>
     <details><summary>As a table</summary>
-      <p>The first {opening} trials only compare good with bad, so no change can stand out before
-      that.</p>
       <div class=scroll><table class=numbers>
       <thead><tr><th scope=col>Trials</th>{heads}</tr></thead>
       <tbody>{rows}</tbody></table></div></details>
   </div>
-  {_changes(run)}
   <script type="application/json">{data}</script>
 </section>"""
 
@@ -521,7 +366,7 @@ def _mark(run: Run, trial: str, look: str, says: str, step: int) -> str:
     return f'<{tag} class="mark {look}" {target} {words} data-at={step}></{tag}>'
 
 
-def _matrix(run: Run, mixes: Mixes) -> str:
+def _matrix(run: Run, ran: Mixes) -> str:
     """Every mix as a row of switches, next to what happened on each task."""
     if not any(outcome for _, outcome in run.log):
         return ""
@@ -532,17 +377,19 @@ def _matrix(run: Run, mixes: Mixes) -> str:
     for launch, outcome in run.log:
         kind = RESULT[outcome.passed] if outcome else "lost"
         seen.add(kind)
-        says = f"{WORDS[kind]}: {mixes.names[launch.config]}, {launch.task}"
+        says = f"{WORDS[kind]}: {ran.names[launch.config]}, {launch.task}"
         says += ", in the check" if launch.phase == "confirm" else ", in the search"
         if outcome and outcome.exceptions:
             says += f", {', '.join(outcome.exceptions)}"
         at = steps.get(launch.batch, 0) if launch.phase == "search" else len(run.beliefs)
         cells[launch.config, launch.task, launch.phase] += _mark(run, launch.id, kind, says, at)
-    phases = [("search", "Search"), ("confirm", "Check")][: 2 if run.fresh else 1]
+    phases = [("search", run.good_word.capitalize())]
+    if run.fresh:
+        phases = [("search", "Search"), ("confirm", "Check")]
 
     def row(config: int) -> str:
         marks = "".join(
-            f"<td><div class=marks>{cells[config, task, 'search']}"
+            f"<td><div class=marks><span>{cells[config, task, 'search']}</span>"
             + (
                 f"<span class=check>{check}</span>"
                 if (check := cells[config, task, "confirm"])
@@ -553,19 +400,19 @@ def _matrix(run: Run, mixes: Mixes) -> str:
         )
         scores = ""
         for phase, title in phases:
-            hits, total = mixes.count([config], phase)
+            hits, total = ran.count([config], phase)
             score = f"{hits} of {total}" if total else ""
             scores += f'<span class=score data-of="{title}">{score}</span>'
         return (
             f"<tr><th scope=row><div class=mix>"
-            f"<span class=name>{escape(short(mixes.names[config], 24))}</span>"
+            f"<span class=name>{escape(short(ran.names[config], 24))}</span>"
             f"{_switches(run, config)}{scores}</div></th>{marks}</tr>"
         )
 
     body = ""
-    for title, configs in mixes.groups:
+    for title, configs in ran.groups:
         if title and configs:
-            hits, total = mixes.count(configs)
+            hits, total = ran.count(configs)
             share = f"{hits} of {total} {run.good_word}" if total else "none finished"
             body += (
                 f"<tr class=group><th scope=rowgroup colspan={1 + len(run.about['tasks'])}>"
@@ -574,7 +421,7 @@ def _matrix(run: Run, mixes: Mixes) -> str:
         body += "".join(map(row, configs))
     names = "".join(
         f'<span class="tilt{" guilty" if c in run.culprits else ""}" '
-        f'title="{escape(run.labels[c])}">{escape(short(_split(run.labels[c])[1], 18))}</span>'
+        f'title="{escape(run.labels[c])}">{escape(short(split_label(run.labels[c])[1], 18))}</span>'
         for c in run.order
     )
     tasks = "".join(
@@ -602,7 +449,7 @@ def _matrix(run: Run, mixes: Mixes) -> str:
 <section>
   <h2>Every trial</h2>
   <p class=lead>A row is one mix of the two configs: a switch that is on takes that change from the
-  bad one. A mark is one trial on one task{opens}.</p>
+  bad one, in the order of the list above. A mark is one trial on one task{opens}.</p>
   <ul class=legend>{legend}</ul>
   <div class=scroll tabindex=0 role=region aria-label="Every trial"><table
     class="matrix{" many" if len(run.labels) > 8 else ""}">
@@ -615,7 +462,7 @@ def _matrix(run: Run, mixes: Mixes) -> str:
 </section>"""
 
 
-def _exceptions(run: Run) -> str:
+def _exceptions(run: Run, ran: Mixes) -> str:
     """Trials that crashed or raised something, by exception. Plain failures are marks above."""
     groups: dict[str, list[Launch]] = defaultdict(list)
     for launch, outcome in run.log:
@@ -630,7 +477,8 @@ def _exceptions(run: Run) -> str:
 
     def trial(launch: Launch) -> str:
         link, name = _files(run, launch.id), escape(launch.task)
-        return f'<a href="{escape(link)}">{name}</a>' if link else name
+        named = f'<a href="{escape(link)}">{name}</a>' if link else name
+        return f"{named} ({escape(ran.names[launch.config].lower())})"
 
     kinds = "".join(
         f"<li><b>{len(launches)}</b><div><strong>{_breakable(what)}</strong>"
@@ -644,19 +492,21 @@ def _exceptions(run: Run) -> str:
 </section>"""
 
 
-def write_report(folder: Path) -> Path:
-    run = read_run(folder)
-    mixes = _mixes(run)
+def write_report(folder: Path, live: bool = False) -> Path:
+    """Writes `report.html`. A live page belongs to a run that is going, and renews itself."""
+    run = read_run(folder, live)
+    ran = mixes(run)
     title, support = _headline(run)
     versions = ", ".join(f"{k} {v}" for k, v in run.about["versions"].items())
     page = Template(files("blamebox").joinpath("report.html").read_text()).substitute(
         name=escape(folder.resolve().name),
+        state="doubt" if run.standing is Standing.OPEN else "live" if live else "",
         title=title,
         support=support,
-        body=_replay(run) + _confirmation(run, mixes) + _matrix(run, mixes) + _exceptions(run),
+        body=_replay(run) + _confirmation(run, ran) + _matrix(run, ran) + _exceptions(run, ran),
         cost=_cost(run),
         versions=escape(versions),
     )
     out = folder / "report.html"
-    out.write_text(page)
+    save_text(out, page)
     return out

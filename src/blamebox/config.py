@@ -263,6 +263,16 @@ def _merged_order(first: tuple[str, ...], second: tuple[str, ...]) -> tuple[str,
     return tuple(order)
 
 
+def mix_name(config: int, changes: int) -> str:
+    """A mixed config by the numbers that `plan` gives the changes, from the nearer end."""
+    on = [n + 1 for n in range(changes) if config >> n & 1]
+    if len(on) in (0, changes):
+        return "bad" if on else "good"
+    if 2 * len(on) <= changes:
+        return f"good plus {', '.join(map(str, on))}"
+    return f"bad without {', '.join(str(n) for n in range(1, changes + 1) if n not in on)}"
+
+
 def short(text: str, most: int) -> str:
     return text if len(text) <= most else text[: most - 1].rstrip() + "…"
 
@@ -301,6 +311,10 @@ def _describe(part: Part, good: Any, bad: Any) -> str:
 TIED = " tied to "
 
 
+def _kind(label: str) -> str:
+    return label.partition(' "')[0]
+
+
 def tie(changes: tuple[Change, ...], groups: Iterable[Sequence[int]]) -> tuple[Change, ...]:
     """Make each group of changes one change. For parts that only work together, such as a skill
     and the server it calls. Groups hold the numbers that `plan` shows, from 1."""
@@ -316,7 +330,7 @@ def tie(changes: tuple[Change, ...], groups: Iterable[Sequence[int]]) -> tuple[C
     return tuple(
         Change(
             TIED.join(c.label for c in tied),
-            "; ".join(c.detail for c in tied),
+            "; ".join(f"{_kind(c.label)} {c.detail}" if len(tied) > 1 else c.detail for c in tied),
             tuple(part for c in tied for part in c.parts),
         )
         for tied in first.values()

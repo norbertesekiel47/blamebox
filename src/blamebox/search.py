@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from enum import StrEnum
 from typing import Any
 
 from blamebox.engine import (
@@ -16,7 +17,7 @@ from blamebox.engine import (
     infer,
     next_step,
 )
-from blamebox.explanations import NO_REGRESSION, Explanation, build_space
+from blamebox.explanations import NO_REGRESSION, Explanation, build_space, involved
 from blamebox.runner import Runner
 from blamebox.stats import difference, fisher_worse
 
@@ -55,6 +56,26 @@ def raise_it(reason: str, limits: dict[str, Any], tasks: int) -> str:
 
 def sentence(text: str) -> str:
     return f"{text[:1].upper()}{text[1:]}."
+
+
+def counted(n: int, thing: str) -> str:
+    return f"{n:,} {thing}{'' if n == 1 else 's'}"
+
+
+def chance(p: float) -> str:
+    """Never 0% or 100%. No number of trials makes the search that sure."""
+    return ">99%" if p > 0.99 else "<1%" if p < 0.01 else f"{100 * p:.0f}%"
+
+
+def likeliest(belief: Belief, labels: list[str]) -> str:
+    """The changes to look at while nothing is blamed: at most three, each with a fair chance."""
+    chances = involved(belief.probability, len(labels))
+    order = sorted(range(len(labels)), key=lambda c: -round(float(chances[c]), 2))
+    named = [f"{labels[c]} ({chance(chances[c])})" for c in order[:3] if chances[c] >= 0.25]
+    if not named:
+        return "no change stands out"
+    listed = " and ".join(filter(None, [", ".join(named[:-1]), named[-1]]))
+    return f"the likeliest to be involved: {listed}"
 
 
 GIVE_UP_AFTER = 8
@@ -137,6 +158,15 @@ class Comparison:
         return self.drop[1] > 0
 
 
+class Standing(StrEnum):
+    """What the fresh trials made of the culprit. The value opens the sentence that names it."""
+
+    CONFIRMED = "It was"
+    NOT_ALONE = "Part of it was"
+    HALF = "It was probably"
+    OPEN = "It may have been"
+
+
 @dataclass(frozen=True)
 class Confirmation:
     adding: Comparison
@@ -148,14 +178,22 @@ class Confirmation:
     cut_short: str = ""
 
     @property
-    def result(self) -> str:
+    def standing(self) -> Standing:
         if self.adding.holds and self.leftover.holds:
+            return Standing.NOT_ALONE
+        if self.adding.holds and self.removing.holds:
+            return Standing.CONFIRMED
+        return Standing.HALF if self.adding.holds or self.removing.holds else Standing.OPEN
+
+    @property
+    def result(self) -> str:
+        if self.standing is Standing.NOT_ALONE:
             return (
                 "partly confirmed: it does harm, but without it the bad config is still clearly "
                 "worse than the good one. Something else is broken too. Repair this one in the bad "
                 "config and run again to find it"
             )
-        if self.adding.holds and self.removing.holds:
+        if self.standing is Standing.CONFIRMED:
             return "confirmed"
         if self.adding.holds:
             return (

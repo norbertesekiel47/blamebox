@@ -69,11 +69,15 @@ class Outcome:
     seconds: float = 0.0
 
 
-def save_json(path: Path, content: dict[str, Any]) -> None:
-    """Written next to the old file and swapped in, so a kill never leaves half a file."""
+def save_text(path: Path, text: str) -> None:
+    """Written next to the old file and swapped in, so nobody ever sees half a file."""
     half = path.with_suffix(".tmp")
-    half.write_text(json.dumps(content, indent=1) + "\n")
+    half.write_text(text)
     half.replace(path)
+
+
+def save_json(path: Path, content: dict[str, Any]) -> None:
+    save_text(path, json.dumps(content, indent=1) + "\n")
 
 
 def read_json(path: Path) -> dict[str, Any]:

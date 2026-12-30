@@ -139,6 +139,10 @@ rates of 0% or 100%). Confirmed means that the first two are clearly above zero 
 If the third is, the culprit does harm but it is not alone, and the report says so. If only one of the
 first two is, the culprit is partly confirmed, and the report says which half is missing.
 
+The headline follows from this. "It was" is kept for a confirmed culprit. "Part of it was" means that
+something else is wrong too, "It was probably" that half is missing, and "It may have been" that
+neither comparison shows a clear drop.
+
 The check spreads its trials over all tasks. A culprit that breaks one task out of twelve moves the
 average by 8 points at most, which 24 trials per config cannot show. Then the check says "not
 confirmed", and points to the tasks where the search saw the damage. Running again with only those
