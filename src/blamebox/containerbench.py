@@ -51,6 +51,7 @@ class Plan:
     tasks: tuple[Task, ...]
     max_trials: int
     seed: int
+    rehearse_from: int
     methods: dict[str, dict[str, Any]]
     cases: tuple[Plant, ...]
 
@@ -71,7 +72,15 @@ def read_plan(path: Path) -> Plan:
         cases.append(Plant(case["name"], case.get("weakness", {}), truth))
     tasks = tuple(t for t in find_tasks(Path(raw["tasks"])) if t.name in raw["use_tasks"])
     return Plan(
-        good, bad, changes, tasks, raw["max_trials"], raw["seed"], raw["method"], tuple(cases)
+        good=good,
+        bad=bad,
+        changes=changes,
+        tasks=tasks,
+        max_trials=raw["max_trials"],
+        seed=raw["seed"],
+        rehearse_from=raw["rehearse_from"],
+        methods=raw["method"],
+        cases=tuple(cases),
     )
 
 
@@ -165,7 +174,7 @@ def rehearse(path: Path, seeds: int) -> None:
     plan = read_plan(path)
     tally: dict[tuple[str, str], Counter[str]] = defaultdict(Counter)
     with ProcessPoolExecutor(max(1, (os.cpu_count() or 2) * 2 // 3)) as pool:
-        jobs = [(path, 1000 + i) for i in range(seeds)]
+        jobs = [(path, plan.rehearse_from + i) for i in range(seeds)]
         for row in (
             row for rows in pool.map(play_without_docker, jobs, chunksize=2) for row in rows
         ):

@@ -1,21 +1,48 @@
 # The container benchmark: planted culprits, every trial in Docker, no API key.
+#
+#     uv run python -m blamebox.containerbench bench/container.toml --out runs/container
+#
+# Committed before any of these containers were run.
+#
+# Six changes separate good.yaml from bad.yaml. A case plants its culprit by telling the scripted
+# agent which of the things it was given break it. It passes 95% of trials when healthy and 20%
+# when broken, so these are blatant regressions. The simulated benchmark has the subtle ones.
+#
+# Reported per case and method:
+#   the grade        as in the simulated benchmark: right, half, wrong, accused, cleared, undecided
+#   trials           used out of max_trials, the same for every method
+# and over all containers:
+#   mismatches       trials whose result is not what their config says it should be. Any at all
+#                    means part of a config got lost between the YAML file and the container.
+#
+# The scripted agent rolls seeded dice, so one seed per case shows that the whole path works, not
+# how often a method is right. For that, --rehearse plays the same benchmark without containers on
+# many other seeds, starting at rehearse_from.
+#
+# Goals: 0 mismatches. In the rehearsal, at most 5% false accusations where nothing regressed and
+# at least 90% of named culprits right in every other case.
+
 good = "bench/container/good.yaml"
 bad = "bench/container/bad.yaml"
 tasks = "bench/tasks"
 use_tasks = ["cli-units", "csv-totals", "intervals", "money-split", "paginate", "slugs"]
+# Room for the fixed designs to run each of their 8 configs twice on each task.
 max_trials = 96
 seed = 1
+rehearse_from = 5000
 
+# The simpler methods got the settings that did best on seeds 1000 to 1011 at this budget, scored
+# by right minus mistakes (bench/tune_container.py). Blamebox has its defaults.
 [method.blamebox]
 [method."leave-one-out + Fisher"]
-alpha = 0.3
+alpha = 0.1
 correct = true
 [method."add-one-in + Fisher"]
-alpha = 0.4
-correct = true
+alpha = 0.05
+correct = false
 [method."delta debugging + recheck"]
-alpha = 0.1
-controls = 3
+alpha = 0.05
+controls = 2
 repeats = 2
 
 [[case]]
