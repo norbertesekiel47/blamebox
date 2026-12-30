@@ -1,0 +1,302 @@
+"""The command line: plan, run, report."""
+
+import argparse
+import asyncio
+import json
+import sys
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass
+from importlib.metadata import version
+from pathlib import Path
+from typing import Any
+
+from blamebox.config import Change, Config, ConfigError, Mix, compare, load, mix
+from blamebox.engine import Belief, Outcome, Settings, Trial, Verdict
+from blamebox.explanations import build_space
+from blamebox.runner import Budget, Launch, Log, Runner, Task, find_tasks, run_tag
+from blamebox.runner import Outcome as TrialOutcome
+from blamebox.search import CRASHES, Confirmation, confirm, confirmation_size, search
+
+
+@dataclass(frozen=True)
+class Study:
+    """Everything a run needs, checked before anything is spent."""
+
+    good: Config
+    bad: Config
+    changes: tuple[Change, ...]
+    tasks: tuple[Task, ...]
+    max_trials: int
+    max_dollars: float
+    dollars_per_trial: float
+    parallel: int
+    confirm_repeats: int
+    seed: int
+
+    @property
+    def confirm_trials(self) -> int:
+        return confirmation_size(len(self.tasks), self.confirm_repeats)
+
+    @property
+    def search_trials(self) -> int:
+        return self.max_trials - self.confirm_trials
+
+    @property
+    def search_dollars(self) -> float:
+        return self.max_dollars - self.confirm_trials * self.dollars_per_trial
+
+    def problem(self) -> str | None:
+        """Why these caps leave no room for a run, if they do."""
+        opening = 2 * len(self.tasks)
+        needed = (self.confirm_trials + opening) * self.dollars_per_trial
+        split = f"confirming takes {self.confirm_trials} trials and the opening {opening}"
+        if self.search_trials < opening:
+            return (
+                f"{self.max_trials} trials are too few: {split}. "
+                "Raise --max-trials or lower --confirm-repeats"
+            )
+        if self.max_dollars < needed:
+            return (
+                f"${self.max_dollars:.2f} is too little: {split}, which is ${needed:.2f} at "
+                f"${self.dollars_per_trial:.2f} each. Raise --max-dollars, lower "
+                "--confirm-repeats, or lower --dollars-per-trial if your trials cost less"
+            )
+        return None
+
+    def settings(self) -> Settings:
+        return Settings(
+            changes=len(self.changes),
+            tasks=len(self.tasks),
+            max_trials=self.search_trials,
+            parallel=self.parallel,
+            seed=self.seed,
+        )
+
+    def mix(self, config: int) -> Mix:
+        return mix(self.good, self.bad, self.changes, config)
+
+    def describe(self) -> dict[str, Any]:
+        """What the report needs, and what must match when a run is resumed. Holds no secrets."""
+        return {
+            "changes": [{"label": c.label, "detail": c.detail} for c in self.changes],
+            "tasks": [t.name for t in self.tasks],
+            "good": self.mix(0).fingerprint(),
+            "bad": self.mix(2 ** len(self.changes) - 1).fingerprint(),
+            "settings": {
+                k: getattr(self, k)
+                for k in (
+                    "max_trials",
+                    "max_dollars",
+                    "dollars_per_trial",
+                    "parallel",
+                    "confirm_repeats",
+                    "seed",
+                )
+            },
+        }
+
+
+def _arguments() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="blamebox", description="Find which change made your coding agent worse."
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+    for name, help_text in (
+        ("plan", "list the changes and what a run may cost, without running anything"),
+        ("run", "search for the culprit, confirm it and write the report. Resumes by itself"),
+    ):
+        command = commands.add_parser(name, help=help_text, description=help_text)
+        command.add_argument("good", type=Path, help="config that worked (YAML)")
+        command.add_argument("bad", type=Path, help="config that got worse (YAML)")
+        command.add_argument("--tasks", type=Path, required=True, help="folder of Harbor tasks")
+        command.add_argument("--max-trials", type=int, default=400, help="hard cap (default 400)")
+        command.add_argument("--max-dollars", type=float, default=5.0, help="hard cap (default 5)")
+        command.add_argument(
+            "--dollars-per-trial",
+            type=float,
+            default=0.05,
+            help="set aside per trial until real costs are known (default 0.05)",
+        )
+        command.add_argument("--parallel", type=int, default=4, help="trials at once (default 4)")
+        command.add_argument(
+            "--confirm-repeats", type=int, default=3, help="fresh runs per task and config"
+        )
+        command.add_argument("--seed", type=int, default=0)
+        if name == "run":
+            command.add_argument("--out", type=Path, required=True, help="folder for this run")
+    report = commands.add_parser("report", help="write the HTML report of a run again")
+    report.add_argument("run", type=Path, help="folder given to --out")
+    return parser
+
+
+def _study(args: argparse.Namespace) -> Study:
+    good, bad = load(args.good), load(args.bad)
+    return Study(
+        good=good,
+        bad=bad,
+        changes=compare(good, bad),
+        tasks=find_tasks(args.tasks),
+        max_trials=args.max_trials,
+        max_dollars=args.max_dollars,
+        dollars_per_trial=args.dollars_per_trial,
+        parallel=args.parallel,
+        confirm_repeats=args.confirm_repeats,
+        seed=args.seed,
+    )
+
+
+def plan(study: Study) -> str:
+    each, width = study.dollars_per_trial, max(len(c.label) for c in study.changes)
+    lines = [f"{len(study.changes)} changes between good and bad"]
+    lines += [f"  {i + 1:>2}  {c.label:{width}}  {c.detail}" for i, c in enumerate(study.changes)]
+    rows = (
+        ("opening, good and bad", 2 * len(study.tasks)),
+        ("whole search", study.search_trials),
+        ("confirming the culprit", study.confirm_trials),
+    )
+    caps = f"{study.max_trials} trials or ${study.max_dollars:.2f}"
+    lines += [
+        "",
+        f"{len(study.tasks)} tasks, {2 ** len(study.changes)} possible mixes of the two configs",
+        "",
+        f"{'Trials':26}{'at most':>9}{f'at ${each:.2f} each':>17}",
+        *(f"  {label:24}{count:>9}{f'${count * each:.2f}':>17}" for label, count in rows),
+        "",
+        f"It stops at {caps}, whichever comes first.",
+        "A search usually ends well before its cap, as soon as one explanation is 97% likely.",
+    ]
+    return "\n".join(lines)
+
+
+def leader(belief: Belief, study: Study) -> str:
+    top = int(belief.probability.argmax())
+    if belief.probability[top] < 0.25:
+        return "nothing stands out yet"
+    explanation = build_space(len(study.changes)).explanations[top]
+    names = [c.label for c in study.changes]
+    return f"{100 * belief.probability[top]:3.0f}%  {explanation.describe(names)}"
+
+
+def verdict_text(verdict: Verdict, study: Study) -> str:
+    names = [c.label for c in study.changes]
+    if verdict.outcome is Outcome.NAMED and verdict.explanation:
+        extra = f", and {CRASHES}" if verdict.reason == CRASHES else ""
+        return f"It was: {verdict.explanation.describe(names)}{extra}"
+    if verdict.outcome is Outcome.NO_REGRESSION:
+        return "No regression: the bad config does as well as the good one"
+    return f"Can't tell: {verdict.reason}"
+
+
+def _save(path: Path, content: dict[str, Any]) -> None:
+    path.write_text(json.dumps(content, indent=1) + "\n")
+
+
+async def run(study: Study, out: Path) -> Verdict:
+    from blamebox.harbor_trials import executor, remove_leftovers
+
+    described = study.describe()
+    if (out / "run.json").exists():
+        before = json.loads((out / "run.json").read_text())
+        if {k: before[k] for k in described} != described:
+            raise ConfigError(f"{out} holds a run with other configs, tasks or limits")
+    out.mkdir(parents=True, exist_ok=True)
+    log = Log(out / "results.jsonl")
+    versions = {p: version(p) for p in ("blamebox", "harbor")}
+    _save(out / "run.json", {**described, "versions": versions})
+
+    def show(launch: Launch, outcome: TrialOutcome) -> None:
+        result = {True: "pass", False: "fail", None: "crash"}[outcome.passed]
+        why = f"  {', '.join(outcome.exceptions)}" if outcome.exceptions else ""
+        print(f"    {result:5}  config {launch.config:<5} {launch.task}{why}", flush=True)
+
+    budget = Budget(study.search_trials, study.search_dollars, study.dollars_per_trial)
+    runner = Runner(
+        log=log,
+        tasks=study.tasks,
+        fingerprint=lambda config: study.mix(config).fingerprint(),
+        execute=executor(study.mix, study.tasks, out.resolve()),
+        budget=budget,
+        tag=run_tag(out),
+        on_trial=show,
+    )
+    lost = runner.charge_lost()
+    if lost:
+        print(f"Resuming. {len(lost)} trials were cut off and count as spent.")
+        remove_leftovers(lost)
+
+    def on_step(history: list[Trial], belief: Belief) -> None:
+        print(f"{len(history):4} trials  ${budget.spent:6.2f}  {leader(belief, study)}", flush=True)
+
+    settings = study.settings()
+    verdict, _ = await search(runner, settings, on_step)
+    print("\n" + verdict_text(verdict, study))
+    confirmation: Confirmation | None = None
+    crashes = verdict.reason == CRASHES
+    if verdict.outcome is Outcome.NAMED and verdict.explanation and not crashes:
+        budget.max_trials, budget.max_dollars = study.max_trials, study.max_dollars
+        print(f"\nConfirming with {study.confirm_trials} fresh trials")
+        confirmation = await confirm(runner, verdict.explanation, settings, study.confirm_repeats)
+        print(f"{confirmation.summary.capitalize()}.")
+        for c in (confirmation.adding, confirmation.removing):
+            drop, low, high = (100 * x for x in c.drop)
+            print(f"  {c.question}: {drop:.0f} points lower [{low:.0f}, {high:.0f}]")
+    _save(
+        out / "verdict.json",
+        {
+            "outcome": verdict.outcome,
+            "kind": verdict.explanation.kind if verdict.explanation else None,
+            "changes": list(verdict.explanation.changes) if verdict.explanation else [],
+            "probability": verdict.probability,
+            "reason": verdict.reason,
+            "text": verdict_text(verdict, study),
+            "confirmation": {
+                side: {**asdict(c), "drop": c.drop}
+                for side, c in (
+                    ("adding", confirmation.adding),
+                    ("removing", confirmation.removing),
+                )
+            }
+            if confirmation
+            else None,
+            "confirmation_summary": confirmation.summary if confirmation else None,
+            "trials": budget.trials,
+            "dollars": budget.spent,
+        },
+    )
+    log.close()
+    return verdict
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = _arguments().parse_args(argv)
+    try:
+        if args.command == "report":
+            from blamebox.report import write_report
+
+            print(write_report(args.run))
+            return 0
+        study = _study(args)
+        problem = study.problem()
+        if args.command == "plan":
+            print(plan(study) + "\nNothing has been run.")
+            if problem:
+                print(f"\nA run with these limits would be refused. {problem}.")
+            return 0
+        if problem:
+            raise ConfigError(problem)
+        print(plan(study) + "\n")
+        asyncio.run(run(study, args.out))
+        from blamebox.report import write_report
+
+        print(f"\nReport: {write_report(args.out)}")
+        return 0
+    except (ConfigError, FileNotFoundError) as error:
+        print(f"blamebox: {error}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        print("\nStopped. Run the same command again to carry on.", file=sys.stderr)
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main())

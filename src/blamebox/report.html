@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blamebox: $name</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f4f4f1; --card: #ffffff; --ink: #191919; --soft: #5f5f5b; --line: #deded8;
+  --quiet: #a9a9a2; --blame: #257de0; --blame-wash: #e3effc; --pass: #7fae8b; --fail: #dc3c3d;
+  --s1: #7d7d77; --s2: #a3a39c; --s3: #c4c4bd;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #111110; --card: #191919; --ink: #efefef; --soft: #a3a39e; --line: #32322f;
+    --quiet: #6d6d68; --blame: #338ced; --blame-wash: #14263b; --pass: #4f7d5b; --fail: #eb6263;
+    --s1: #a3a39c; --s2: #7d7d77; --s3: #585853;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--page); color: var(--ink);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+main { max-width: 1080px; margin: 0 auto; padding: 40px 24px 64px; }
+header p { margin: 0; }
+.where { color: var(--soft); font-size: 14px; }
+h1 {
+  margin: 12px 0 12px; font-size: clamp(30px, 5.2vw, 52px); line-height: 1.12; font-weight: 600;
+  letter-spacing: -0.02em; text-wrap: balance; max-width: 22ch;
+}
+h1 b { font-weight: 600; color: var(--blame); }
+.support { font-size: 18px; color: var(--soft); max-width: 60ch; }
+dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; margin: 16px 0 0; padding: 0;
+  background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.tile { background: var(--card); padding: 16px 20px; }
+dt { color: var(--soft); font-size: 14px; }
+dd { margin: 2px 0 0; font-size: 26px; font-weight: 600; }
+dd small { display: block; font-size: 14px; font-weight: 400; color: var(--soft); }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+  padding: 24px; margin-top: 16px; }
+h2 { margin: 0; font-size: 20px; line-height: 1.3; font-weight: 600; text-wrap: balance; }
+.lead { margin: 6px 0 20px; color: var(--soft); max-width: 68ch; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--blame); outline-offset: 2px; }
+
+.duels { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+.duel p { margin: 10px 0 0; }
+.rail { position: relative; height: 12px; margin: 8px 7px; }
+.rail::before { content: ""; position: absolute; inset: 5px -7px; background: var(--line); border-radius: 1px; }
+.rail i { position: absolute; }
+.span { top: 4px; height: 4px; background: var(--fail); opacity: .35; }
+.end { width: 14px; height: 14px; margin: -1px 0 0 -7px; border-radius: 50%; border: 2px solid var(--card); }
+.end.good, .key.good { background: var(--ink); }
+.end.bad, .key.bad { background: var(--fail); }
+.ends { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 14px; color: var(--soft); }
+.key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 20px; list-style: none; padding: 0; margin: 0 0 12px;
+  font-size: 14px; color: var(--soft); }
+.legend li { display: flex; align-items: center; gap: 8px; }
+.stroke { width: 18px; height: 0; border-top: 2px solid; }
+.stroke.s0 { border-color: var(--blame); border-top-width: 3px; }
+.stroke.s1 { border-color: var(--s1); } .stroke.s2 { border-color: var(--s2); }
+.stroke.s3 { border-color: var(--s3); }
+.chart { position: relative; margin: 0; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart text { fill: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; }
+.grid { stroke: var(--line); }
+.limit { stroke: var(--soft); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.cursor { stroke: var(--quiet); }
+polyline { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+polyline.s0 { stroke: var(--blame); stroke-width: 2.5; }
+polyline.s1 { stroke: var(--s1); } polyline.s2 { stroke: var(--s2); } polyline.s3 { stroke: var(--s3); }
+.tip { fill: var(--blame); stroke: var(--card); stroke-width: 2; }
+figcaption { text-align: center; font-size: 14px; color: var(--soft); }
+.tooltip { position: absolute; top: 8px; min-width: 200px; max-width: 280px; padding: 10px 12px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 8px; font-size: 14px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / .14); pointer-events: none; }
+.tooltip div { display: grid; grid-template-columns: 18px 44px 1fr; gap: 8px; align-items: center; }
+.tooltip strong { font-weight: 600; } .tooltip span { color: var(--soft); }
+
+.scroll { overflow-x: auto; margin: 0 -24px; padding: 0 24px;
+  /* A shadow on each side that still has something to scroll to. */
+  background: linear-gradient(90deg, var(--card) 40%, transparent) left / 40px 100%,
+    linear-gradient(-90deg, var(--card) 40%, transparent) right / 40px 100%,
+    linear-gradient(90deg, var(--line), transparent) left / 14px 100%,
+    linear-gradient(-90deg, var(--line), transparent) right / 14px 100%;
+  background-repeat: no-repeat; background-attachment: local, local, scroll, scroll; }
+table { border-collapse: collapse; font-size: 14px; }
+th { text-align: left; font-weight: 400; }
+thead th { color: var(--soft); vertical-align: bottom; padding: 0 12px 8px 0; }
+.score { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+details { margin-top: 16px; } summary { cursor: pointer; color: var(--soft); }
+details .scroll { margin-top: 12px; max-height: 420px; }
+.numbers td, .numbers th { padding: 6px 20px 6px 0; border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums; vertical-align: bottom; }
+.numbers a { overflow-wrap: anywhere; }
+
+.matrix tbody th { white-space: nowrap; padding: 0 20px 0 0; }
+.matrix td { padding: 5px 4px; }
+.matrix tbody tr:not(.group):hover { background: var(--page); }
+.matrix .score { padding: 0 24px 0 16px; color: var(--soft); }
+.tilt { height: 140px; padding: 0 0 8px !important; }
+.tilt div { writing-mode: vertical-rl; transform: rotate(180deg); max-height: 142px; margin: 0 auto;
+  line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tilt.guilty { color: var(--blame); font-weight: 600; }
+.group th { padding: 18px 0 6px !important; font-weight: 600; border-bottom: 1px solid var(--line); }
+.group em { font-style: normal; font-weight: 400; color: var(--soft); margin-left: 12px; }
+.switch { text-align: center; }
+.switch i { display: inline-block; position: relative; width: 14px; height: 24px; border-radius: 4px;
+  background: var(--page); box-shadow: inset 0 0 0 1px var(--line); vertical-align: middle; }
+.switch i::after { content: ""; position: absolute; left: 3px; right: 3px; height: 9px; border-radius: 2px;
+  bottom: 3px; background: var(--quiet); }
+.switch i.on::after { bottom: 12px; background: var(--ink); }
+.switch.guilty i.on { background: var(--blame-wash); box-shadow: inset 0 0 0 1px var(--blame); }
+.switch.guilty i.on::after { background: var(--blame); }
+.switch span, .mark span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.marks { display: flex; flex-wrap: wrap; gap: 3px; min-width: 32px; max-width: 48px; justify-content: center; }
+.mark { position: relative; display: inline-block; flex: none; width: 13px; height: 13px; border-radius: 3px; }
+.mark.pass { background: var(--pass); border-radius: 50%; }
+.mark.fail { background: var(--fail); }
+.mark.fail::after { content: ""; position: absolute; inset: 3px;
+  background: linear-gradient(45deg, transparent 42%, #fff 42% 58%, transparent 58%),
+    linear-gradient(-45deg, transparent 42%, #fff 42% 58%, transparent 58%); }
+.mark.crash, .mark.lost { box-shadow: inset 0 0 0 1.5px var(--quiet); }
+a.mark:hover { outline: 2px solid var(--ink); outline-offset: 1px; }
+
+.bank { list-style: none; margin: 32px 0 0; padding: 0; display: grid; gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); }
+.bank li { display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: 10px;
+  background: var(--card); border: 1px solid var(--line); }
+.bank i { position: relative; width: 40px; height: 68px; border-radius: 9px; background: var(--page);
+  box-shadow: inset 0 0 0 1px var(--line), inset 0 2px 5px rgb(0 0 0 / .10); flex: none; }
+.bank i::after { content: ""; position: absolute; left: 6px; right: 6px; height: 28px; border-radius: 5px;
+  bottom: 6px; background: var(--s2); box-shadow: 0 1px 2px rgb(0 0 0 / .25), inset 0 1px 0 rgb(255 255 255 / .35); }
+.bank i.on { background: var(--blame-wash); box-shadow: inset 0 0 0 1.5px var(--blame), inset 0 2px 5px rgb(0 0 0 / .10); }
+.bank i.on::after { bottom: 34px; background: var(--blame); }
+.bank div { flex: 1; line-height: 1.35; overflow-wrap: anywhere; }
+.bank span { display: block; font-size: 14px; color: var(--soft); min-height: 1.35em; }
+.bank span:empty { min-height: 0; }
+.bank strong { display: block; font-weight: 600; }
+.bank b { font-size: 14px; font-weight: 400; color: var(--soft); }
+.bank .guilty { border-color: var(--blame); } .bank .guilty b { color: var(--ink); font-weight: 600; }
+footer { margin-top: 24px; font-size: 14px; color: var(--soft); }
+@media (max-width: 720px) {
+  main { padding: 24px 16px 48px; }
+  dl { grid-template-columns: 1fr 1fr; }
+  section { padding: 20px 16px; } .scroll { margin: 0 -16px; padding: 0 16px; }
+  .duels { grid-template-columns: 1fr; gap: 28px; }
+  .chart text { font-size: 22px; }
+  .matrix tbody th { white-space: normal; min-width: 84px; padding-right: 10px; line-height: 1.25; }
+  .matrix .plain { font-size: 0; }
+  .matrix .score { padding: 0 12px 0 8px; } .matrix td { padding: 5px 2px; }
+  .bank { grid-template-columns: 1fr; gap: 8px; }
+  .bank li { flex-direction: row; align-items: center; padding: 12px 14px; }
+  .bank i { width: 28px; height: 46px; border-radius: 7px; }
+  .bank i::after { left: 4px; right: 4px; height: 18px; bottom: 5px; } .bank i.on::after { bottom: 23px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="where">Blamebox report for $name</p>
+    <h1>$title</h1>
+    <p class="support">$support</p>
+    $bank
+    <dl>$tiles</dl>
+  </header>
+  $body
+  <footer>Built on Harbor. Versions: $versions.</footer>
+</main>
+<script>
+for (const chart of document.querySelectorAll(".chart")) {
+  const data = JSON.parse(chart.querySelector("script").textContent);
+  const svg = chart.querySelector("svg"), cursor = chart.querySelector(".cursor");
+  const box = chart.querySelector(".tooltip");
+  let index = data.x.length - 1;
+  const show = () => {
+    const scale = svg.clientWidth / svg.viewBox.baseVal.width, x = data.x[index] * scale;
+    cursor.setAttribute("x1", data.x[index]); cursor.setAttribute("x2", data.x[index]);
+    cursor.setAttribute("visibility", "visible");
+    box.replaceChildren(document.createTextNode("After " + data.trials[index] + " trials"));
+    data.names.forEach((name, i) => {
+      const row = document.createElement("div"), key = document.createElement("i");
+      const value = document.createElement("strong"), label = document.createElement("span");
+      key.className = "stroke s" + i;
+      value.textContent = data.p[index][i].toFixed(0) + "%"; label.textContent = name;
+      row.append(key, value, label); box.append(row);
+    });
+    box.hidden = false;
+    const room = chart.clientWidth - box.offsetWidth;
+    box.style.left = Math.max(0, Math.min(room, x > room - 16 ? x - box.offsetWidth - 14 : x + 14)) + "px";
+  };
+  const hide = () => { box.hidden = true; cursor.setAttribute("visibility", "hidden"); };
+  svg.addEventListener("pointermove", (event) => {
+    const at = event.offsetX * svg.viewBox.baseVal.width / svg.clientWidth;
+    index = data.x.reduce((best, x, i) => Math.abs(x - at) < Math.abs(data.x[best] - at) ? i : best, 0);
+    show();
+  });
+  svg.addEventListener("pointerleave", hide);
+  chart.addEventListener("focus", show); chart.addEventListener("blur", hide);
+  chart.addEventListener("keydown", (event) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    index = Math.max(0, Math.min(data.x.length - 1, index + step)); show();
+  });
+}
+</script>
+</body>
+</html>
