@@ -20,11 +20,11 @@ Blamebox keeps a list of explanations and a probability for each:
 | Explanation | A mix is broken when it has | Starting share |
 |---|---|---|
 | no regression | nothing | 20% |
-| no regression, but two changes need each other | one of the two without the other | 3%, split over the pairs |
-| one change | that change | 45%, split over the changes |
+| no regression, but one change needs another | the one without the other | 5%, split over the pairs |
+| one change | that change, whatever two others do to each other | 45%, split over the changes |
 | two changes, only together | both | 12.5%, split over the pairs |
 | two changes, either is enough | at least one | 12.5%, split over the pairs |
-| something bigger | some tangle of three changes | 7% |
+| something bigger | some tangle of three changes | 5% |
 
 The starting shares are a judgement, not a measurement: one culprit is the most common story, and
 pairs are common enough to look for.
@@ -36,10 +36,16 @@ Three details matter more than they look. Each was added after watching the sear
   stronger member alone in about 40% of simulated worlds. In the fifth shape the two hurt different
   tasks: on each task the harm comes from the first, the second or both. Without it, such a pair was
   never found, and one of the two was named with 97% confidence.
-- **Two changes can need each other.** Say the bad config adds a skill and the server that the skill
-  calls. Both configs work, and every mix with just one of the two is broken. Without this
-  explanation, the search blamed one or both. Now it can say that nothing got worse and that the two
-  should move together. If you know about such a pair, `--tie` makes it one change from the start.
+- **A change can need another one.** Say the bad config adds a server, and a skill that calls it. Both
+  configs work, but the skill without the server breaks the agent. This is not a regression, and yet
+  half of all mixes are broken. Without this explanation, the search blamed the skill. The need can
+  also go both ways. Either way, Blamebox says that nothing got worse and that the two belong
+  together. If you know about such a pair, `--tie` makes it one change from the start.
+- **That can happen next to a real culprit.** Now the bad config is broken by its model, and the
+  skill still breaks the good config when it comes alone. So "either the model or the skill" fits
+  the check that most people would do: good plus each of them is broken. What tells them apart is a
+  mix with the skill, the server and the good model. It works, so the skill is innocent. "One change"
+  therefore includes every world where two others need each other, with 8% of its starting share.
 - **"Something bigger" is there so that it can win.** Blamebox never names three changes. But if
   that explanation were missing, a three-change cause would be pinned on whichever pair fits least
   badly. With it on the list, the probability goes there and Blamebox declines.
@@ -134,8 +140,17 @@ So the size of the drop comes only from new trials, never used in the search:
 - the bad config, against bad minus the culprit. *Does removing it repair things?*
 - the good config, against bad minus the culprit. *Is anything else wrong?*
 
-Each comparison gets a 95% interval (Newcombe's, which stays sensible with 12 trials and with pass
-rates of 0% or 100%). Confirmed means that the first two are clearly above zero and the third is not.
+The check goes in rounds. A round is the four configs, once on every task. After each round Blamebox
+looks, and it stops when the culprit is confirmed or shown not to be alone, or after six rounds.
+
+Looking several times has a price. With the usual 95% interval and six looks, pure noise would seem
+clear in about 15% of cases, because each look is another chance to be fooled. Medical trials that may
+stop early have the same problem, and Blamebox uses one of their answers, Pocock's: make every
+interval wider, here by a quarter, so that all six looks together are wrong 5% of the time. A clear
+drop ends the check after a round or two all the same. A small one now gets the trials it needs.
+
+Each comparison gets such an interval (built on Newcombe's, which stays sensible with 12 trials and
+with pass rates of 0% or 100%). Confirmed means that the first two are clearly above zero and the third is not.
 If the third is, the culprit does harm but it is not alone, and the report says so. If only one of the
 first two is, the culprit is partly confirmed, and the report says which half is missing.
 
@@ -144,7 +159,7 @@ something else is wrong too, "It was probably" that half is missing, and "It may
 neither comparison shows a clear drop.
 
 The check spreads its trials over all tasks. A culprit that breaks one task out of twelve moves the
-average by 8 points at most, which 24 trials per config cannot show. Then the check says "not
+average by 8 points at most, which 72 trials per config cannot show. Then the check says "not
 confirmed", and points to the tasks where the search saw the damage. Running again with only those
 tasks settles it.
 
@@ -175,15 +190,17 @@ case.
 before it clears a config. A task that often fails anyway can still hide the damage.
 
 **It holds back.** On small budgets the explanation in front is often right long before it reaches 97%.
-Blamebox then says "can't tell" and shows the lead, marked as one. The benchmark has a row for a
-version that names the lead when it is more likely right than wrong, called "best guess". It is right
-more often, and wrong more often.
+Blamebox then says "can't tell" and shows the lead, marked as one. The benchmark has a version that
+names the lead when it is more likely right than wrong. On the smallest budget it is right far more
+often, and wrong more often. The README compares it with simpler methods that are free to guess too.
 
 **On blatant regressions with one cause, any method will do.** If the pass rate falls from 95% to 20%,
 few repeats are needed, and halving the list of changes works too. When nothing regressed, delta
 debugging is cheaper, since it stops right after comparing good with bad.
 
-**Causes of three or more changes are declined, not found.** Neither are three separate culprits.
+**Causes of three or more changes are declined, not found.** Neither are three separate culprits. The
+one exception is a single culprit next to two changes that need each other. A pair of culprits next
+to two such changes is four changes, and beyond the list.
 
 **It assumes that trials do not affect each other and that the agent stays the same.** If the model
 behind the name changes during the run, or the provider is slower at night, that can look like an

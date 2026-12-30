@@ -41,7 +41,7 @@ class Explanation:
         """Whether a config is broken if this is the cause. A bigger cause does not say."""
         present = [bool(config >> c & 1) for c in self.changes]
         match self.kind:
-            case Kind.SPLIT:
+            case Kind.SPLIT:  # perhaps in one direction only, which this does not know
                 return present[0] != present[1]
             case Kind.EITHER:
                 return any(present)
@@ -54,7 +54,7 @@ class Explanation:
             case Kind.NONE:
                 return "no regression"
             case Kind.SPLIT:
-                return " and ".join(labels) + " need each other, and nothing got worse"
+                return " and ".join(labels) + " only work together, and nothing got worse"
             case Kind.ONE:
                 return labels[0]
             case Kind.TOGETHER:
@@ -70,7 +70,8 @@ BIGGER = Explanation(Kind.BIGGER)
 
 
 def split(a: int, b: int) -> Explanation:
-    """Two changes that work together and break when separated. The bad config itself is fine."""
+    """Two changes that belong together: one of them, or each, breaks the agent without the other.
+    The bad config has both and is fine."""
     return Explanation(Kind.SPLIT, (min(a, b), max(a, b)))
 
 
@@ -88,12 +89,17 @@ def either(a: int, b: int) -> Explanation:
 
 # How broken the agent is when [neither, only the first, only the second, both] suspects are
 # present. The two members of an `either` pair need not be equally harmful, and can add up, so
-# that explanation comes in four shapes, and a fifth that `Space.apart` describes. The second
-# number is the prior share of each shape.
+# that explanation comes in four shapes, and a fifth that `Space.apart` describes. In a `split`
+# pair, each may need the other, or just one of them. The second number is the prior share of each
+# shape.
 Shape = tuple[tuple[float, float, float, float], float]
 SHAPES: dict[Kind, tuple[Shape, ...]] = {
     Kind.NONE: (((WORKING, WORKING, WORKING, WORKING), 1.0),),
-    Kind.SPLIT: (((WORKING, FULL, FULL, WORKING), 1.0),),
+    Kind.SPLIT: (
+        ((WORKING, FULL, FULL, WORKING), 1 / 3),
+        ((WORKING, FULL, WORKING, WORKING), 1 / 3),
+        ((WORKING, WORKING, FULL, WORKING), 1 / 3),
+    ),
     Kind.ONE: (((WORKING, FULL, WORKING, FULL), 1.0),),
     Kind.TOGETHER: (((WORKING, WORKING, WORKING, FULL), 1.0),),
     Kind.EITHER: (
@@ -105,6 +111,9 @@ SHAPES: dict[Kind, tuple[Shape, ...]] = {
 }
 APART = 0.3
 """Prior share of an `either` pair whose members do harm on different tasks."""
+BESIDE = 0.08
+"""Prior share of a single culprit that sits beside a `split` pair. Both can break a mix, but only
+the culprit breaks the bad config, so it is the one to name."""
 
 
 @dataclass(frozen=True)
@@ -113,18 +122,22 @@ class Space:
 
     An explanation owns one or more rows. `cell[explanation, config]` says which suspects a
     config holds: 0 neither, 1 only the first, 2 only the second, 3 both. `BIGGER` is always the
-    last explanation.
+    last explanation. The rows come in three blocks: those that depend on the suspects alone, those
+    in `wide`, and those in `apart`.
     """
 
     explanations: tuple[Explanation, ...]
     owner: npt.NDArray[np.intp]
     share: npt.NDArray[np.float64]
     cell: npt.NDArray[np.intp]
-    strength: npt.NDArray[np.float64]
+    strength: npt.NDArray[np.float32]
     """`strength[row, config]`: how broken a row says every config is, 0, 0.5 or 1."""
     levels: npt.NDArray[np.float64]
-    """`levels[row, cell]`: the same per cell. A bigger cause only uses the first and last cell,
-    for a config that works and one that is broken."""
+    """`levels[row, cell]`: the same per cell. A wide row only uses the first and last cell, for a
+    config that works and one that is broken."""
+    wide: dict[int, slice]
+    """Rows that depend on three changes, by explanation: a culprit beside a `split` pair, and all
+    of `BIGGER`."""
     apart: npt.NDArray[np.intp]
     """Three rows for each pair: only the first does harm, only the second, both equally. An
     `either` pair can hurt different tasks, so its last row takes a blend of these three on every
@@ -133,7 +146,7 @@ class Space:
 
 
 def _bigger_rows(present: npt.NDArray[np.bool_]) -> Iterator[npt.NDArray[np.bool_]]:
-    """All, any, the tangled mixes of three changes, and one culprit beside a split pair."""
+    """All, any, and the tangled mixes of three changes."""
     for trio in combinations(range(present.shape[1]), 3):
         x, y, z = (present[:, c] for c in trio)
         yield x & y & z
@@ -141,7 +154,15 @@ def _bigger_rows(present: npt.NDArray[np.bool_]) -> Iterator[npt.NDArray[np.bool
         for lead, p, q in ((x, y, z), (y, x, z), (z, x, y)):
             yield lead & (p | q)
             yield lead | (p & q)
-            yield lead | (p ^ q)
+
+
+def _beside_rows(present: npt.NDArray[np.bool_], lead: int) -> Iterator[npt.NDArray[np.bool_]]:
+    """One culprit, and two other changes of which one or both need the other."""
+    others = [c for c in range(present.shape[1]) if c != lead]
+    for p, q in combinations(others, 2):
+        first, second = present[:, p], present[:, q]
+        for broken in (first ^ second, first & ~second, second & ~first):
+            yield present[:, lead] | broken
 
 
 def involved(probability: npt.NDArray[np.float64], changes: int) -> npt.NDArray[np.float64]:
@@ -170,23 +191,32 @@ def build_space(changes: int) -> Space:
     for index, explanation in enumerate(named):
         for position, change in enumerate(explanation.changes):
             cell[index] += present[:, change] * (position + 1)
+        alone = 1 - BESIDE if explanation.kind is Kind.ONE and changes > 2 else 1.0
         for shape, prior in SHAPES[explanation.kind]:
             owner.append(index)
             rows.append(np.array(shape)[cell[index]])
-            share.append(prior)
+            share.append(prior * alone)
             levels.append(shape)
     first_row = {explanation: owner.index(index) for index, explanation in enumerate(named)}
     apart = [[first_row[e] for e in (one(a), one(b), either(a, b))] for a, b in pairs]
-    bigger = [row.astype(np.float64) for row in _bigger_rows(present)]
-    owner += [len(named)] * len(bigger) + [named.index(either(a, b)) for a, b in pairs]
-    share += [1 / len(bigger) for _ in bigger] + [APART] * len(pairs)
-    levels += [(WORKING, WORKING, WORKING, FULL)] * len(bigger)
+    wide: dict[int, slice] = {}
+    beside = [(named.index(one(c)), BESIDE, _beside_rows(present, c)) for c in range(changes)]
+    for index, prior, found in (*beside, (len(named), 1.0, _bigger_rows(present))):
+        block = [row.astype(np.float64) for row in found]
+        wide[index] = slice(len(rows), len(rows) + len(block))
+        owner += [index] * len(block)
+        share += [prior / len(block) for _ in block]
+        rows += block
+        levels += [(WORKING, WORKING, WORKING, FULL)] * len(block)
+    owner += [named.index(either(a, b)) for a, b in pairs]
+    share += [APART] * len(pairs)
     return Space(
         explanations=(*named, BIGGER),
         owner=np.array(owner),
         share=np.array(share),
         cell=cell,
-        strength=np.array(rows + bigger),
+        strength=np.array(rows, dtype=np.float32),
         levels=np.array(levels),
+        wide=wide,
         apart=np.array(apart, dtype=np.intp).reshape(-1, 3),
     )

@@ -37,6 +37,11 @@ class Run:
     def labels(self) -> list[str]:
         return [c["label"] for c in self.about["changes"]]
 
+    def result(self, outcome: Outcome | None) -> str:
+        if outcome is None:  # no last line in the log: a trial of a run that is going, or was
+            return "running" if self.live else "lost"
+        return RESULT[outcome.passed]
+
     @property
     def about_crashes(self) -> bool:
         """The verdict answers "what makes it crash?". Then the whole page does."""
@@ -96,6 +101,8 @@ def read_run(folder: Path, live: bool = False) -> Run:
     if not (folder / "run.json").is_file():
         raise ConfigError(f"{folder} is not the folder of a run. It has no run.json")
     about, path = read_json(folder / "run.json"), folder / "verdict.json"
+    if not {"changes", "tasks", "settings", "versions"} <= about.keys():
+        raise ConfigError(f"{folder / 'run.json'} is damaged. It does not describe a run")
     verdict = read_json(path) if path.exists() else None
     log = read_log(folder / "results.jsonl") if (folder / "results.jsonl").exists() else []
     tasks = about["tasks"]
@@ -222,7 +229,7 @@ def mixes(run: Run) -> Mixes:
     tally: dict[tuple[int, str], Counter[str]] = defaultdict(Counter)
     trials: Counter[int] = Counter()
     for launch, outcome in run.log:
-        tally[launch.config, launch.phase][RESULT[outcome.passed] if outcome else "lost"] += 1
+        tally[launch.config, launch.phase][run.result(outcome)] += 1
         trials[launch.config] += 1
     k, guilty = len(run.labels), sum(1 << c for c in run.culprits)
     bad = 2**k - 1

@@ -1,8 +1,9 @@
 """Checked against published values, so no statistics package is needed."""
 
+import numpy as np
 import pytest
 
-from blamebox.stats import difference, fisher_worse, paired_difference, wilson
+from blamebox.stats import LOOKS, difference, fisher_worse, paired_difference, wilson
 
 
 def test_fisher_on_the_lady_tasting_tea() -> None:
@@ -51,3 +52,18 @@ def test_a_drop_from_nothing_is_no_information() -> None:
     assert low <= -0.99
     assert high >= 0.99
     assert drop == 0
+
+
+@pytest.mark.parametrize("looks", [1, 2, 4, 6, 8])
+def test_looking_again_and_again_does_not_make_noise_look_clear(looks: int) -> None:
+    """Pure noise, looked at after every round. It may seem clear once in twenty times, not more."""
+    rounds = np.random.default_rng(0).normal(size=(200_000, looks)).cumsum(axis=1)
+    z = np.abs(rounds) / np.sqrt(np.arange(1, looks + 1))
+    assert (z.max(axis=1) > LOOKS[looks - 1]).mean() == pytest.approx(0.05, abs=0.002)
+
+
+def test_more_looks_make_the_interval_wider() -> None:
+    once, six_times = difference(10, 24, 18, 24), difference(10, 24, 18, 24, LOOKS[5])
+    assert once[0] == six_times[0]
+    assert six_times[1] < 0 < once[1]
+    assert six_times[2] > once[2]

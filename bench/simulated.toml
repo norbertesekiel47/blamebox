@@ -3,7 +3,7 @@
 # Committed before the held-out seeds were run. Everything below was tuned on development seeds
 # only: the simpler methods by bench/tune.py on seeds 0 to 39, Blamebox by hand on 0 to 279.
 #
-# This is the fourth held-out run. Every run has new seeds. Budgets, metrics and goals never changed.
+# This is the fifth held-out run. Every run has new seeds. Budgets, metrics and goals never changed.
 #
 # 1. Seeds from 1,000,000, commit f80bc32. After seeing it, three things changed in Blamebox:
 #      - "no regression" now means that a drop of 10 points or more is less than 10% likely.
@@ -24,6 +24,17 @@
 #    Seven kinds of case were added: "breaks a single task", "breaks two tasks", "some bad batches",
 #    "on different tasks", "two need each other", "many bad batches", and "beside two that need each
 #    other". All simpler methods were tuned again on the longer list.
+# 4. Seeds from 4,000,000, commit 6f4571a. The next review found:
+#      - a change that needs another one, while the other is fine alone, got the wrong change blamed.
+#        Blamebox now knows this shape, alone and beside a real culprit.
+#      - the check confirmed only half of the right names. It now runs in rounds, looks after each,
+#        and stops when the answer is clear, with intervals wide enough to allow for the looks.
+#      - the simpler methods were only compared at settings that make them guess. Each now has a
+#        careful setting as well, and Blamebox at its usual setting is compared with that one.
+#      - no case had fewer than 12 tasks
+#    Six cases were added: "beside one that needs another", "none, but one needs another", and four
+#    with 4 tasks, which get three times the trials per config and task. "beside two that need each
+#    other" moved from "not supported" to "supported". All simpler methods were tuned again.
 #
 # Reported per case and budget by blamebox.simbench:
 #   right      the verdict is exactly the planted cause. Naming half of a pair is not right.
@@ -37,8 +48,9 @@
 # world, with a 95% interval. Declining scores 0. Right and mistakes are also shown apart.
 #
 # Also reported: every culprit Blamebox names is then confirmed the way the tool does it, with new
-# trials (4 configs, twice on each task). How often does that back a right name, and how often
-# does it catch a wrong one? Those trials are not in the averages above.
+# trials: 4 configs on each task, in at most six rounds, until the answer is clear. How often does
+# that back a right name, and how often does it catch a wrong one? Those trials are not in the
+# averages above.
 #
 # Promises, checked for Blamebox in every supported case at every budget:
 #   at most 5% falsely accused where nothing regressed
@@ -53,7 +65,7 @@ first = 0
 worlds = 100
 
 [seeds.held-out]
-first = 4_000_000
+first = 5_000_000
 worlds = 200
 
 [method.blamebox]
@@ -61,43 +73,83 @@ worlds = 200
 # than wrong. It compares guessers with a guesser. The tool itself only reports such a lead.
 [method."blamebox, best guess"]
 
+# Every simpler method is here twice. The plain one is tuned for right minus wrong, which makes most
+# of them guess. The careful one is the setting with the most right verdicts among those that are
+# wrong in at most 5% of the cases, the standard Blamebox holds itself to. Where no setting reaches
+# 5%, it is the setting with the fewest mistakes. All of it comes from bench/tune.py.
+
 [method."leave-one-out + Fisher".at]
 1 = { alpha = 0.4, correct = true }
 2 = { alpha = 0.3, correct = true }
 4 = { alpha = 0.2, correct = true }
 
+[method."leave-one-out + Fisher, careful".at]
+1 = { alpha = 0.4, correct = true }
+2 = { alpha = 0.4, correct = true }
+4 = { alpha = 0.2, correct = true }
+
 [method."add-one-in + Fisher".at]
 1 = { alpha = 0.4, correct = true }
 2 = { alpha = 0.4, correct = true }
-4 = { alpha = 0.3, correct = true }
+4 = { alpha = 0.2, correct = true }
+
+[method."add-one-in + Fisher, careful".at]
+1 = { alpha = 0.4, correct = true }
+2 = { alpha = 0.4, correct = true }
+4 = { alpha = 0.2, correct = true }
 
 [method."delta debugging".at]
-1 = { alpha = 0.2, controls = 5, repeats = 1 }
-2 = { alpha = 0.1, controls = 8, repeats = 4 }
+1 = { alpha = 0.2, controls = 5, repeats = 6 }
+2 = { alpha = 0.1, controls = 8, repeats = 6 }
 4 = { alpha = 0.05, controls = 12, repeats = 9 }
 
+[method."delta debugging, careful".at]
+1 = { alpha = 0.2, controls = 8, repeats = 1 }
+2 = { alpha = 0.05, controls = 12, repeats = 6 }
+4 = { alpha = 0.003, controls = 12, repeats = 9 }
+
 [method."delta debugging + recheck".at]
-1 = { alpha = 0.2, controls = 5, repeats = 1 }
+1 = { alpha = 0.2, controls = 5, repeats = 9 }
 2 = { alpha = 0.2, controls = 5, repeats = 9 }
-4 = { alpha = 0.05, controls = 12, repeats = 4 }
+4 = { alpha = 0.05, controls = 12, repeats = 9 }
+
+[method."delta debugging + recheck, careful".at]
+1 = { alpha = 0.3, controls = 5, repeats = 4 }
+2 = { alpha = 0.05, controls = 12, repeats = 4 }
+4 = { alpha = 0.01, controls = 12, repeats = 9 }
 
 # The fixed designs again, scored with Blamebox's own maths. They separate what choosing trials
 # adds from what the scoring adds.
 
 [method."leave-one-out + our maths".at]
-1 = { sure = 0.5, evidence_over_chance = 1.0, sure_nothing = 0.4 }
-2 = { sure = 0.5, evidence_over_chance = 1.0, sure_nothing = 0.2 }
+1 = { sure = 0.5, evidence_over_chance = 1.0, sure_nothing = 0.3 }
+2 = { sure = 0.5, evidence_over_chance = 1.0, sure_nothing = 0.3 }
 4 = { sure = 0.6, evidence_over_chance = 1.0, sure_nothing = 0.2 }
 
+[method."leave-one-out + our maths, careful".at]
+1 = { sure = 0.8, evidence_over_chance = 1.0, sure_nothing = 0.7 }
+2 = { sure = 0.7, evidence_over_chance = 1.0, sure_nothing = 0.7 }
+4 = { sure = 0.5, evidence_over_chance = 5.0, sure_nothing = 0.2 }
+
 [method."add-one-in + our maths".at]
-1 = { sure = 0.5, evidence_over_chance = 1.0, sure_nothing = 0.5 }
+1 = { sure = 0.6, evidence_over_chance = 1.0, sure_nothing = 0.5 }
 2 = { sure = 0.4, evidence_over_chance = 1.0, sure_nothing = 0.3 }
 4 = { sure = 0.5, evidence_over_chance = 1.0, sure_nothing = 0.2 }
 
+[method."add-one-in + our maths, careful".at]
+1 = { sure = 0.7, evidence_over_chance = 1.0, sure_nothing = 0.7 }
+2 = { sure = 0.7, evidence_over_chance = 1.0, sure_nothing = 0.5 }
+4 = { sure = 0.6, evidence_over_chance = 1.0, sure_nothing = 0.4 }
+
 [method."random mixes + our maths".at]
-1 = { sure = 0.6, evidence_over_chance = 1.0, sure_nothing = 0.4 }
-2 = { sure = 0.5, evidence_over_chance = 5.0, sure_nothing = 0.3 }
+1 = { sure = 0.6, evidence_over_chance = 1.0, sure_nothing = 0.5 }
+2 = { sure = 0.7, evidence_over_chance = 1.0, sure_nothing = 0.3 }
 4 = { sure = 0.5, evidence_over_chance = 1.0, sure_nothing = 0.2 }
+
+[method."random mixes + our maths, careful".at]
+1 = { sure = 0.7, evidence_over_chance = 1.0, sure_nothing = 0.9 }
+2 = { sure = 0.8, evidence_over_chance = 1.0, sure_nothing = 0.5 }
+4 = { sure = 0.7, evidence_over_chance = 1.0, sure_nothing = 0.2 }
 
 # --- One change is to blame
 [[case]]
@@ -178,6 +230,21 @@ cause = "one"
 shocks = 0.15
 shock = 2.5
 supported = true
+[[case]]
+name = "one, beside two that need each other"
+cause = "one beside split"
+supported = true
+[[case]]
+name = "one, beside one that needs another"
+cause = "one beside needs"
+supported = true
+[[case]]
+name = "one, few tasks"
+cause = "one"
+changes = 6
+tasks = 4
+budget = 3
+supported = true
 
 # --- Two changes, broken only together
 [[case]]
@@ -208,6 +275,13 @@ supported = true
 name = "together, hard tasks"
 cause = "together"
 base = -0.3
+supported = true
+[[case]]
+name = "together, few tasks"
+cause = "together"
+changes = 6
+tasks = 4
+budget = 3
 supported = true
 
 # --- Two changes, either one is enough
@@ -248,6 +322,13 @@ supported = true
 [[case]]
 name = "either, on different tasks"
 cause = "apart"
+supported = true
+[[case]]
+name = "either, few tasks"
+cause = "either"
+changes = 6
+tasks = 4
+budget = 3
 supported = true
 
 # --- Nothing regressed
@@ -297,6 +378,17 @@ name = "none, but two need each other"
 cause = "split"
 supported = true
 [[case]]
+name = "none, but one needs another"
+cause = "needs"
+supported = true
+[[case]]
+name = "none, few tasks"
+cause = "none"
+changes = 6
+tasks = 4
+budget = 3
+supported = true
+[[case]]
 name = "none, many bad batches"
 cause = "none"
 shocks = 0.25
@@ -315,9 +407,4 @@ supported = false
 [[case]]
 name = "three, tangled"
 cause = "tangled"
-supported = false
-# Naming the culprit is right here, but it takes a cause of three changes to describe what happens.
-[[case]]
-name = "one, beside two that need each other"
-cause = "one beside split"
 supported = false

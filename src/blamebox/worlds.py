@@ -24,10 +24,13 @@ CAUSES = (
     "tangled",
     "apart",
     "split",
+    "needs",
     "one beside split",
+    "one beside needs",
 )
 """`apart` is an either-one pair whose members hurt different tasks. `split` is two changes that
-need each other: the bad config has both and works, a mix with one of them is broken."""
+need each other: the bad config has both and works, a mix with one of them is broken. `needs` is
+the same in one direction: the first breaks the agent without the second, which does no harm."""
 
 
 @dataclass(frozen=True)
@@ -58,6 +61,8 @@ class Case:
     """Everything gets easier or harder by this much over the first 200 trials."""
     jump: float = 0.0
     """The same, but all at once at a random moment."""
+    budget: int = 1
+    """How many times the usual trials this case gets. For cases with few tasks."""
     crash: float = 0.0
     """Share of trials that die for reasons outside the agent."""
     shocks: float = 0.0
@@ -166,7 +171,9 @@ def build(case: Case, seed: int, max_trials: int) -> SimulatedWorld:
         "tangled": (1.0 * (has_a & (has_b | has_c)), None),
         "apart": (first, either(a, b)),
         "split": (1.0 * (has_a ^ has_b), NO_REGRESSION),
+        "needs": (1.0 * (has_a & ~has_b), NO_REGRESSION),
         "one beside split": (1.0 * (has_c | (has_a ^ has_b)), one(c)),
+        "one beside needs": (1.0 * (has_c | (has_a & ~has_b)), one(c)),
     }[case.cause]
     logit = base[None, :] - strength[:, None] * drop[None, :]
     if case.cause == "apart":

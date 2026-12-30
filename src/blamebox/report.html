@@ -71,11 +71,13 @@ polygon { stroke: var(--card); stroke-width: 2; vector-effect: non-scaling-strok
 polygon.answer { fill: var(--blame); } polygon.suspect { fill: var(--suspect); } polygon.fine { fill: var(--fine); }
 polygon.r1 { fill: var(--r1); } polygon.r2 { fill: var(--r2); }
 .y { position: absolute; right: 100%; margin-right: 8px; transform: translateY(-50%); font-size: 12px; color: var(--soft); }
-.limit { position: absolute; left: 0; right: 0; border-top: 1.5px dashed var(--ink); font-size: 13px; line-height: 1.3; pointer-events: none; }
+.limit { position: absolute; left: 0; right: 0; border-top: 1.5px dashed var(--ink); font-size: 13px; line-height: 1.3; pointer-events: none; z-index: 1; }
 .limit span { display: inline-block; margin: 4px; padding: 0 5px; border-radius: 3px; background: var(--card); }
 .opening { position: absolute; left: 0; top: 0; bottom: 0; border-right: 1.5px dotted var(--ink); }
 .cursor { position: absolute; top: -6px; bottom: 0; left: var(--at); width: 2px; margin-left: -1px; background: var(--ink); }
-.playing .plot svg { transition: clip-path var(--beat) linear; } .playing .cursor { transition: left var(--beat) linear; }
+/* One moving value for the bands and the line, so that neither runs ahead of the other. */
+@property --at { syntax: "<percentage>"; inherits: true; initial-value: 100%; }
+.playing .plot { transition: --at var(--beat) linear; }
 input[type=range] { display: block; width: calc(100% - 44px + 24px); height: 28px; margin: 0 0 0 32px; accent-color: var(--ink);
   appearance: none; background: none; cursor: ew-resize; }
 input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--line); }
@@ -194,6 +196,7 @@ thead th { color: var(--soft); vertical-align: bottom; padding: 0 12px 8px 0; }
 .mark.fail::before { background: linear-gradient(45deg, transparent 42%, #fff 42% 58%, transparent 58%) center / 54% 54% no-repeat,
   linear-gradient(-45deg, transparent 42%, #fff 42% 58%, transparent 58%) center / 54% 54% no-repeat, var(--fail); }
 .mark.crash::before, .mark.lost::before { box-shadow: inset 0 0 0 1.5px var(--quiet); }
+.mark.running::before { width: 6px; height: 6px; border-radius: 50%; background: var(--quiet); }
 .mark.later { opacity: .14; }
 a.mark:hover { outline: 2px solid var(--ink); outline-offset: -1px; }
 :root:has(.many) { --slot: 17px; }
@@ -209,11 +212,14 @@ a.mark:hover { outline: 2px solid var(--ink); outline-offset: -1px; }
 
 footer { margin-top: 28px; font-size: 14px; color: var(--soft); display: grid; gap: 6px; max-width: 80ch; }
 .cost strong { font-weight: 600; color: var(--ink); }
+@media (min-width: 1200px) {
+  /* A table with many tasks may be wider than the rest of the page. */
+  .trials { position: relative; left: 50%; translate: -50%; width: fit-content; min-width: 100%; max-width: calc(100vw - 64px); }
+}
 @media (max-width: 960px) {
   .replay, .duels { grid-template-columns: minmax(0, 1fr); } .duels { gap: 28px; }
   .plot { flex-basis: auto; height: 250px; }
-  /* Drawn from the bottom up, so read from the top down like the chart. */
-  .bands { flex-direction: column-reverse; } .bands li { grid-template-columns: 14px 2.9em 1fr; }
+  .bands { flex-direction: column; } .bands li { grid-template-columns: 14px 2.9em 1fr; }
 }
 @media (max-height: 480px) {
   main { padding-top: 16px; } .where { display: none; }
@@ -249,7 +255,7 @@ footer { margin-top: 28px; font-size: 14px; color: var(--soft); display: grid; g
   input[type=range] { height: 44px; } .story button { min-height: 44px; } summary { padding: 11px 0; }
   .kinds a { display: inline-block; padding: 6px 0; }
 }
-@media (prefers-reduced-motion: reduce) { .playing .plot svg, .playing .cursor { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .playing .plot { transition: none; } }
 @media print { .story button, input[type=range], .cursor { display: none; } }
 </style>
 </head>

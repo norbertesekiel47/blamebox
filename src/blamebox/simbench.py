@@ -16,7 +16,7 @@ import subprocess
 import sys
 import time
 import tomllib
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, replace
 from functools import partial
@@ -73,14 +73,16 @@ class Score:
     trials: int
     dollars: float
     check: str = ""
-    """What confirming said about the culprit Blamebox named: confirmed, partly or not confirmed."""
+    """How checking the culprit Blamebox named ended, as the headline says it: "It was"..."""
+    check_trials: int = 0
 
 
-CHECK_REPEATS = 2
+CHECK_ROUNDS = 6
+"""The default of the command line."""
 
 
 def cap(case: Case, rounds: int) -> int:
-    return rounds * (case.changes + 2) * case.tasks
+    return rounds * case.budget * (case.changes + 2) * case.tasks
 
 
 UNFINISHED = Verdict(Outcome.CANT_TELL, None, float("nan"), "trial budget used up")
@@ -105,17 +107,20 @@ def grade(verdict: Verdict, truth: Explanation | None) -> str:
     return "half" if truth and named < set(truth.changes) else "wrong"
 
 
-def check_name(world: World, verdict: Verdict) -> str:
-    """Confirm a named culprit the way the tool does, with new trials from the same world."""
+def check_name(world: World, verdict: Verdict) -> tuple[str, int]:
+    """Check a named culprit the way the tool does, with new trials from the same world."""
     from blamebox.search import compare_arms, confirmation_arms, confirmation_size
 
     if verdict.outcome is not Outcome.NAMED or not verdict.explanation:
-        return ""
+        return "", 0
     arms, start = confirmation_arms(verdict.explanation, world.changes), len(world.history)
-    world.max_trials = start + confirmation_size(world.tasks, CHECK_REPEATS)
-    world.run_all([(c, t) for _ in range(CHECK_REPEATS) for t in range(world.tasks) for c in arms])
-    found = compare_arms(world.history[start:], verdict.explanation, world.changes)
-    return found.result.partition(":")[0]
+    world.max_trials = start + confirmation_size(world.tasks, CHECK_ROUNDS)
+    while True:
+        world.run_all([(c, t) for t in range(world.tasks) for c in arms])
+        fresh = world.history[start:]
+        found = compare_arms(fresh, verdict.explanation, world.changes, CHECK_ROUNDS)
+        if found.settled or not world.left:
+            return str(found.standing), len(fresh)
 
 
 def play(job: tuple[Case, int], plan: Plan) -> list[Score]:
@@ -136,13 +141,13 @@ def play(job: tuple[Case, int], plan: Plan) -> list[Score]:
     world = build(case, seed, cap(case, max(plan.rounds)))
     final = make("blamebox", plan.options("blamebox", 0))(world, seed)
     searched = list(world.history)
-    check = check_name(world, final)
+    check, fresh = check_name(world, final)
     for rounds in plan.rounds:
         used = searched[: cap(case, rounds)]
         finished = len(searched) <= cap(case, rounds) and final.reason != UNFINISHED.reason
         add("blamebox", rounds, final if finished else UNFINISHED, world.truth)
         if finished:
-            scores[-1] = replace(scores[-1], check=check)
+            scores[-1] = replace(scores[-1], check=check, check_trials=fresh)
         guess = final if finished else best_guess(used, settings_for(world, seed))
         add("blamebox, best guess", rounds, guess, world.truth)
 
@@ -273,13 +278,20 @@ def headline(scores: list[Score], plan: Plan) -> list[dict[str, Any]]:
     return out
 
 
-def checks(scores: Iterable[Score], plan: Plan) -> dict[str, dict[str, int]]:
-    """How often confirming backed a right name, and how often it caught a wrong one."""
-    out: dict[str, dict[str, int]] = {}
-    for s in scores:
-        if s.method == "blamebox" and s.rounds == max(plan.rounds) and s.check:
-            row = out.setdefault("right" if s.grade == "right" else "wrong", {})
-            row[s.check] = row.get(s.check, 0) + 1
+def checks(scores: Iterable[Score], plan: Plan) -> dict[str, dict[str, float]]:
+    """How the headline opens for right names and for wrong ones, once they have been checked."""
+    out: dict[str, dict[str, float]] = {}
+    for grades in ("right", "wrong"):
+        group = [
+            s
+            for s in scores
+            if s.method == "blamebox" and s.rounds == max(plan.rounds) and s.check
+            if (s.grade == "right") is (grades == "right")
+        ]
+        out[grades] = {
+            **Counter(s.check for s in group),
+            "average trials": round(sum(s.check_trials for s in group) / max(len(group), 1), 1),
+        }
     return out
 
 
@@ -370,9 +382,9 @@ def main() -> None:
     for g in goals(rows, plan):
         mark = "met   " if g["met"] else "MISSED"
         print(f"  {mark} {g['rounds']}x {g['case']:32} {g['promise']}: {g['hits']} of {g['of']}")
-    print("\nConfirming with new trials, at the largest budget")
+    print("\nHow the headline opens after the check, at the largest budget")
     for name, said in checks(scores, plan).items():
-        print(f"  {name} names: " + ", ".join(f"{n} {what}" for what, n in sorted(said.items())))
+        print(f"  {name} names: " + ", ".join(f"{what} {n}" for what, n in sorted(said.items())))
     seconds = round(time.time() - started, 1)
     print(f"\n{len(scores)} runs in {seconds} s")
     if args.out:

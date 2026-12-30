@@ -90,8 +90,8 @@ class Settings:
     prior_none: float = 0.2
     prior_one: float = 0.45
     prior_pair: float = 0.25
-    prior_split: float = 0.03
-    """Two changes that need each other: nothing got worse, but separating them breaks the agent.
+    prior_split: float = 0.05
+    """Two changes that belong together: nothing got worse, but separating them breaks the agent.
     What is left goes to causes of three changes, which are recognised but never named."""
 
     difficulty: tuple[float, ...] = tuple(np.linspace(-3.5, 5.0, 18))
@@ -149,6 +149,8 @@ class Step:
     launch: tuple[tuple[int, int], ...] = ()
     verdict: Verdict | None = None
     belief: Belief | None = field(default=None, compare=False, repr=False)
+    crashes: Belief | None = field(default=None, compare=False, repr=False)
+    """The same for "what makes it crash?", while that question picks the trials."""
 
 
 def _prior(settings: Settings) -> Floats:
@@ -376,24 +378,31 @@ def information(belief: Belief, settings: Settings) -> Floats:
     passes = np.zeros((sp.strength.shape[1], settings.tasks))
     if_known = np.zeros_like(passes)
     joint_rate = belief.row_probability[:, None] * belief.pass_rate
+    share = belief.probability[:, None]
 
-    # A nameable explanation treats all configs with the same suspects present alike, so there
-    # are only four predictions to make for each one.
-    share, named = belief.probability[:-1, None], sp.owner < len(sp.explanations) - 1
+    # Most explanations treat all configs with the same suspects present alike, so there are only
+    # four predictions to make for each one.
+    plain = np.ones(len(sp.owner), dtype=bool)
+    for rows in sp.wide.values():
+        plain[rows] = False
+    by_cell = np.zeros((4, len(share), settings.tasks))
     for cell in range(4):
-        joint = np.zeros((len(share), settings.tasks))
-        np.add.at(joint, sp.owner[named], joint_rate[cell, named])
-        holds = (sp.cell == cell).T.astype(np.float64)
+        np.add.at(by_cell[cell], sp.owner[plain], joint_rate[cell, plain])
+    simple = [i for i in range(len(share)) if i not in sp.wide]
+    for cell, joint in enumerate(by_cell[:, simple]):
+        holds = (sp.cell[simple] == cell).T.astype(np.float64)
         passes += holds @ joint
-        if_known += holds @ (share * _entropy(joint / np.maximum(share, 1e-300)))
+        if_known += holds @ (share[simple] * _entropy(joint / np.maximum(share[simple], 1e-300)))
 
-    # Bigger causes count as one explanation: telling them apart gains nothing.
-    total = float(belief.probability[-1])
-    if total > 0:
-        working, broken = joint_rate[0, ~named], joint_rate[3, ~named]
-        joint = working.sum(0) + sp.strength[~named[: len(sp.strength)]].T @ (broken - working)
+    # The others also have rows in which more changes matter. How the rows of one explanation
+    # differ is not worth learning, only which explanation it is.
+    for cause, rows in sp.wide.items():
+        working, broken = joint_rate[0, rows], joint_rate[3, rows]
+        joint = working.sum(0) + sp.strength[rows].T @ (broken - working)
+        if cause < len(sp.cell):
+            joint += by_cell[sp.cell[cause], cause]
         passes += joint
-        if_known += total * _entropy(joint / total)
+        if_known += share[cause] * _entropy(joint / max(float(share[cause, 0]), 1e-300))
     return _entropy(passes) - if_known
 
 

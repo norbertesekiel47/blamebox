@@ -24,7 +24,7 @@ from blamebox.config import (
     short,
     tie,
 )
-from blamebox.engine import Belief, Outcome, Settings, Trial, Verdict
+from blamebox.engine import Outcome, Settings, Step, Trial, Verdict, infer
 from blamebox.explanations import Explanation, Kind, build_space
 from blamebox.runner import (
     Budget,
@@ -40,16 +40,19 @@ from blamebox.runner import (
 from blamebox.runner import Outcome as TrialOutcome
 from blamebox.search import (
     CRASHES,
+    MOST_ROUNDS,
     NEED_EACH_OTHER,
     NOTHING_MUCH,
     ONLY_HERE,
     Confirmation,
     Standing,
+    blamed,
     chance,
     confirm,
     confirmation_size,
     counted,
     hardest_hit,
+    kept_for_check,
     likeliest,
     raise_it,
     search,
@@ -73,22 +76,23 @@ class Study:
     seed: int
 
     @property
-    def confirm_trials(self) -> int:
-        return confirmation_size(len(self.tasks), self.confirm_repeats)
+    def kept(self) -> int:
+        """Trials the search has to leave for checking its answer."""
+        return kept_for_check(len(self.tasks), self.confirm_repeats)
 
     @property
     def search_trials(self) -> int:
-        return self.max_trials - self.confirm_trials
+        return self.max_trials - self.kept
 
     @property
     def search_dollars(self) -> float:
-        return self.max_dollars - self.confirm_trials * self.dollars_per_trial
+        return self.max_dollars - self.kept * self.dollars_per_trial
 
     def problem(self) -> str | None:
         """Why these caps leave no room for a run, if they do."""
         opening = 2 * len(self.tasks)
-        needed = (self.confirm_trials + opening) * self.dollars_per_trial
-        split = f"confirming takes {self.confirm_trials} trials and the opening {opening}"
+        needed = (self.kept + opening) * self.dollars_per_trial
+        split = f"the check needs room for {self.kept} trials and the opening for {opening}"
         if self.search_trials < opening:
             return (
                 f"{self.max_trials} trials are too few: {split}. "
@@ -161,6 +165,12 @@ def _count(text: str) -> int:
     return int(text)
 
 
+def _rounds(text: str) -> int:
+    if _count(text) > MOST_ROUNDS:
+        raise argparse.ArgumentTypeError(f"should be at most {MOST_ROUNDS}, not {text}")
+    return int(text)
+
+
 def _numbers(text: str) -> tuple[int, ...]:
     return tuple(_count(part.strip()) for part in text.split(","))
 
@@ -206,9 +216,10 @@ def _arguments() -> argparse.ArgumentParser:
         )
         command.add_argument(
             "--confirm-repeats",
-            type=_count,
-            default=2,
-            help="new trials per task and config to check the culprit with (default 2)",
+            type=_rounds,
+            default=6,
+            help="how often the check of a culprit may run four configs on every task. It stops as "
+            f"soon as the answer is clear (default 6, at most {MOST_ROUNDS})",
         )
         command.add_argument(
             "--tie",
@@ -260,7 +271,9 @@ def refusal(study: Study) -> str | None:
 def plan(study: Study) -> str:
     each, labels = study.dollars_per_trial, [short(c.label, 44) for c in study.changes]
     paid = int(study.max_dollars / each + 1e-9)
-    search_trials = min(study.search_trials, max(0, paid - study.confirm_trials))
+    search_trials = min(study.search_trials, max(0, paid - study.kept))
+    check = confirmation_size(len(study.tasks), study.confirm_repeats)
+    room = min(study.max_trials, paid) - 2 * len(study.tasks)
     width = max(map(len, labels))
     lines = [f"{counted(len(study.changes), 'change')} between good and bad"]
     lines += [
@@ -270,7 +283,7 @@ def plan(study: Study) -> str:
     rows = (
         ("opening, good and bad", 2 * len(study.tasks)),
         ("whole search", search_trials),
-        ("confirming the culprit", study.confirm_trials),
+        ("checking the culprit", min(check, max(0, room))),
     )
     caps = f"{study.max_trials} trials or ${study.max_dollars:.2f}"
     lines += [
@@ -285,18 +298,29 @@ def plan(study: Study) -> str:
         + (
             f" At ${each:.2f} each, that is after {paid} trials." if paid < study.max_trials else ""
         ),
-        "A search usually ends well before its cap, as soon as one explanation is 97% likely.",
+        "The search usually ends well before its cap, as soon as one explanation is 97% likely.",
+        "The check ends as soon as new trials leave no doubt.",
     ]
+    if len(study.tasks) < 4:
+        lines.append(
+            f'\nWith only {counted(len(study.tasks), "task")}, expect "can\'t tell" more often. '
+            "More tasks help more than more trials."
+        )
     return "\n".join(lines)
 
 
-def leader(belief: Belief, study: Study) -> str:
+def leader(history: list[Trial], step: Step, study: Study) -> str:
+    """The likeliest explanation, for the question that the next trials are to answer."""
+    belief = step.crashes or step.belief
+    if belief is None or not history:
+        return "nothing has run yet"
     top = int(belief.probability.argmax())
     if belief.probability[top] < 0.25:
         return "nothing stands out yet"
     explanation = build_space(len(study.changes)).explanations[top]
     names = [c.label for c in study.changes]
-    return f"{chance(belief.probability[top]):>4}  {explanation.describe(names)}"
+    asked = "what makes it crash: " if step.crashes else ""
+    return f"{chance(belief.probability[top]):>4}  {asked}{explanation.describe(names)}"
 
 
 def verdict_text(verdict: Verdict, study: Study, blame: str) -> str:
@@ -304,7 +328,8 @@ def verdict_text(verdict: Verdict, study: Study, blame: str) -> str:
     names = [c.label for c in study.changes]
     if verdict.outcome is Outcome.NAMED and verdict.explanation:
         extra = f", and {CRASHES}" if verdict.reason == CRASHES else ""
-        return f"{blame}: {verdict.explanation.describe(names)}{extra}"
+        culprit = [names[c] for c in verdict.explanation.changes]
+        return f"{blame} {blamed(verdict.explanation.kind, culprit)}{extra}"
     if verdict.outcome is Outcome.NO_REGRESSION:
         text = f"No regression: {NOTHING_MUCH}"
         if verdict.explanation and verdict.explanation.kind is Kind.SPLIT:
@@ -413,10 +438,12 @@ async def run(study: Study, out: Path, command: str = "") -> Verdict:
 
     likely = ""
 
-    def on_step(history: list[Trial], belief: Belief) -> None:
+    def on_step(history: list[Trial], step: Step) -> None:
         nonlocal likely
+        belief = step.belief or infer(history, settings)
         likely = likeliest(belief, [c.label for c in study.changes])
-        print(f"{len(history):4} trials  ${budget.spent:6.2f}  {leader(belief, study)}", flush=True)
+        said = leader(history, step, study)
+        print(f"{len(history):4} trials  ${budget.spent:6.2f}  {said}", flush=True)
 
     settings = study.settings()
     verdict, history = await search(runner, settings, on_step)
@@ -426,7 +453,7 @@ async def run(study: Study, out: Path, command: str = "") -> Verdict:
     if verdict.outcome is Outcome.NAMED and verdict.explanation and not crashes:
         budget.max_trials, budget.max_dollars = study.max_trials, study.max_dollars
         print("\n" + verdict_text(verdict, study, "The search blames"))
-        print(f"Checking that with {study.confirm_trials} fresh trials")
+        print("Checking that with fresh trials, until the answer is clear")
         confirmation = await confirm(runner, verdict.explanation, settings, study.confirm_repeats)
         if confirmation.standing is Standing.OPEN:
             hit = hardest_hit(history, verdict.explanation, len(study.tasks))
@@ -494,7 +521,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         if problem:
             raise ConfigError(problem)
         print(plan(study) + "\n")
-        typed = shlex.join(["uv", "run", "blamebox", *(sys.argv[1:] if argv is None else argv)])
+        module = argv is None and Path(sys.argv[0]).name == "__main__.py"
+        started = ["python", "-m", "blamebox"] if module else ["blamebox"]
+        typed = shlex.join(["uv", "run", *started, *(sys.argv[1:] if argv is None else argv)])
         asyncio.run(run(study, args.out, typed))
         from blamebox.report import write_report
 

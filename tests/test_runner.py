@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from collections.abc import Callable
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -41,6 +42,7 @@ class Agent:
         self.ran: list[Launch] = []
         self.running = self.most_at_once = 0
         self.wont_start = 0
+        self.broken: Callable[[int, str], bool] = lambda config, task: bool(config >> 2 & 1)
 
     async def __call__(self, launch: Launch) -> Ended:
         if self.die_after is not None and len(self.ran) >= self.die_after:
@@ -52,7 +54,7 @@ class Agent:
         self.running -= 1
         if launch.config & self.wont_start:
             return Ended(None, self.cost, ("RuntimeError",))
-        return Ended(not launch.config >> 2 & 1, self.cost)
+        return Ended(not self.broken(launch.config, launch.task), self.cost)
 
 
 def make(
@@ -293,23 +295,35 @@ def test_confirmation_uses_only_fresh_trials(tmp_path: Path) -> None:
     runner = make(tmp_path, agent)
     asyncio.run(search(runner, SETTINGS))
     searched = len(agent.ran)
-    found = asyncio.run(confirm(runner, one(2), SETTINGS, repeats=3))
+    found = asyncio.run(confirm(runner, one(2), SETTINGS, most_rounds=6))
     fresh = agent.ran[searched:]
-    assert len(fresh) == 4 * 4 * 3
     assert {launch.phase for launch in fresh} == {"confirm"}
-    assert found.adding.healthy == found.removing.healthy == (12, 12)
-    assert found.adding.harmed == found.removing.harmed == (0, 12)
     assert found.result == "confirmed"
-    assert found.adding.drop[1] > 0.6
+    # Four of four against none of four is clear, even for someone who may look six times.
+    assert len(fresh) == 4 * 4
+    assert found.adding.healthy == found.removing.healthy == (4, 4)
+    assert found.adding.harmed == found.removing.harmed == (0, 4)
+    assert 0.1 < found.adding.drop[1] < 0.2  # someone who looks once could say 0.3
+
+
+def test_a_check_goes_on_until_its_answer_is_clear(tmp_path: Path) -> None:
+    """The culprit does harm on one of the four tasks only."""
+    agent = Agent()
+    agent.broken = lambda config, task: bool(config & 4) and task == "task1"
+    found = asyncio.run(confirm(make(tmp_path, agent), one(2), SETTINGS, most_rounds=4))
+    assert not found.settled
+    assert found.cut_short == ""
+    assert len(agent.ran) == 4 * 4 * 4
+    assert found.adding.harmed == (12, 16)
 
 
 def test_a_check_cut_short_by_the_budget_says_so(tmp_path: Path) -> None:
-    runner = make(tmp_path, Agent(), trials=22)
-    found = asyncio.run(confirm(runner, one(2), SETTINGS, repeats=3))
-    assert (found.result, found.cut_short) == (
-        "confirmed",
-        "the trial budget was used up after 22 of 48 trials",
-    )
+    agent = Agent()
+    agent.broken = lambda config, task: bool(config & 4) and task == "task1"
+    runner = make(tmp_path, agent, trials=22)
+    found = asyncio.run(confirm(runner, one(2), SETTINGS, most_rounds=8))
+    assert not found.settled
+    assert found.cut_short == "the trial budget was used up after 22 trials of this check"
 
 
 @pytest.mark.parametrize(
@@ -337,7 +351,7 @@ def test_a_second_culprit_is_not_kept_quiet(same_tasks: bool) -> None:
         for task in range(4)
         for _ in range(6)
     ]
-    found = compare_arms(trials, one(0), 4)
+    found = compare_arms(trials, one(0), 4, looks=1)
     assert found.adding.holds
     assert found.removing.holds is not same_tasks
     assert "Something else is broken too" in found.result
@@ -349,12 +363,18 @@ def test_damage_in_a_few_tasks_is_pointed_out() -> None:
     assert hardest_hit(one_task, one(0), 8) == [5]
     assert hardest_hit([replace(x, passed=not x.config & 1) for x in one_task], one(0), 8) == []
     assert hardest_hit([replace(x, passed=True) for x in one_task], one(0), 8) == []
+    # The others fail more often too, though none of them often enough to stand out by itself.
+    spread = [
+        replace(x, passed=x.passed and not (x.config & 1 and i % 3 == 0))
+        for i, x in enumerate(one_task)
+    ]
+    assert hardest_hit(spread, one(0), 8) == []
 
 
 def test_a_repair_that_is_not_clear_is_partly_confirmed() -> None:
     passes = {0: 20, 0b0001: 8, 0b1111: 10, 0b1110: 15}
     trials = [Trial(c, 0, i < n) for c, n in passes.items() for i in range(24)]
-    summary = compare_arms(trials, one(0), 4).result
+    summary = compare_arms(trials, one(0), 4, looks=1).result
     assert summary.startswith("partly confirmed: it breaks the good config")
 
 
@@ -363,7 +383,7 @@ def test_no_drop_is_not_confirmed() -> None:
     trials = [
         Trial(c, 0, i < n) for c, n in ((0, 20), (1, 18), (15, 18), (14, 20)) for i in range(30)
     ]
-    assert compare_arms(trials, one(0), 4).result.startswith("not confirmed")
+    assert compare_arms(trials, one(0), 4, looks=1).result.startswith("not confirmed")
 
 
 # --- Talking to Harbor ---------------------------------------------------------------------------

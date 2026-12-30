@@ -22,13 +22,23 @@ def ways_to_be_broken(settings: Settings) -> list[tuple[Explanation, float, Tabl
     has = [{c: float(c >> a & 1) for c in configs} for a in range(k)]
     rows = [(Explanation(Kind.NONE), s.prior_none, [dict.fromkeys(configs, 0.0)])]
     for a in range(k):
-        rows.append((one(a), s.prior_one / k, [has[a]]))
+        others = [(b, c) for b in range(k) for c in range(k) if a not in (b, c) and b != c]
+        rows.append((one(a), s.prior_one / k * (0.92 if others else 1), [has[a]]))
+        for b, c in others:  # b breaks without c, or each breaks without the other
+            needs = {m: float((m >> a & 1) or (m >> b & 1 and not m >> c & 1)) for m in configs}
+            both = {m: float((m >> a & 1) or (m >> b & 1) != (m >> c & 1)) for m in configs}
+            prior = s.prior_one / k * 0.08 / len(others) / 3
+            rows += [(one(a), 2 * prior, [needs]), (one(a), prior, [both])]
     for a, b in pairs:
         prior = s.prior_pair / 2 / len(pairs)
         both = {c: float((c >> a & 1) and (c >> b & 1)) for c in configs}
         rows.append((together(a, b), prior, [both]))
+        prior = s.prior_split / len(pairs) / 3
         just_one = {c: float((c >> a & 1) != (c >> b & 1)) for c in configs}
-        rows.append((split(a, b), s.prior_split / len(pairs), [just_one]))
+        only_a = {c: float((c >> a & 1) and not (c >> b & 1)) for c in configs}
+        only_b = {c: float((c >> b & 1) and not (c >> a & 1)) for c in configs}
+        rows += [(split(a, b), prior, [table]) for table in (just_one, only_a, only_b)]
+        prior = s.prior_pair / 2 / len(pairs)
         at_least_one = {c: float((c >> a & 1) or (c >> b & 1)) for c in configs}
         rows.append((either(a, b), prior * 0.3, [has[a], has[b], at_least_one]))
         for if_a, if_b, share in ((1, 1, 0.4), (1, 0.5, 0.2), (0.5, 1, 0.2), (0.5, 0.5, 0.2)):
@@ -39,8 +49,8 @@ def ways_to_be_broken(settings: Settings) -> list[tuple[Explanation, float, Tabl
             rows.append((either(a, b), prior * 0.7 * share, [table]))
     for trio in trios:
         named = s.prior_none + s.prior_split + s.prior_one + s.prior_pair
-        prior = (1 - named) / len(trios) / 11
-        for shape in range(11):
+        prior = (1 - named) / len(trios) / 8
+        for shape in range(8):
             table = {}
             for c in configs:
                 x, y, z = (bool(c >> i & 1) for i in trio)
@@ -54,9 +64,6 @@ def ways_to_be_broken(settings: Settings) -> list[tuple[Explanation, float, Tabl
                         y or (x and z),
                         z and (x or y),
                         z or (x and y),
-                        x or y != z,
-                        y or x != z,
-                        z or x != y,
                     ][shape]
                 )
             rows.append((Explanation(Kind.BIGGER), prior, [table]))

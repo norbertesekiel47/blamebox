@@ -84,11 +84,18 @@ def test_worlds_are_broken_the_way_they_say(seed: int) -> None:
     assert _damage(needed, *rest) == 0
     assert sorted(_damage(needed, c) for c in rest) == pytest.approx([0] * 6 + [2] * 2)
 
-    beside = build(Case("b", "one beside split", uneven=0), seed, 10)
-    assert beside.truth is not None
-    [c] = beside.truth.changes
-    assert _damage(beside, *rest) == pytest.approx(2)
-    assert _damage(beside, *(x for x in rest if x != c)) == 0
+    needed = build(Case("s", "needs", uneven=0), seed, 10)
+    assert needed.truth == NO_REGRESSION
+    assert _damage(needed, *rest) == 0
+    assert sorted(_damage(needed, c) for c in rest) == pytest.approx([0] * 7 + [2])
+
+    for cause, harmful in (("one beside split", 3), ("one beside needs", 2)):
+        beside = build(Case("b", cause, uneven=0), seed, 10)
+        assert beside.truth is not None
+        [c] = beside.truth.changes
+        assert _damage(beside, *rest) == pytest.approx(2)
+        assert _damage(beside, *(x for x in rest if x != c)) == 0
+        assert sum(_damage(beside, x) > 0 for x in rest) == harmful
 
     single = build(Case("1", "one", only=1), seed, 10)
     assert np.count_nonzero(np.ptp(single.logit, axis=0)) == 1
@@ -110,12 +117,16 @@ def test_a_world_refuses_to_go_over_budget() -> None:
 
 
 @pytest.mark.parametrize("cause", ["none", "one", "together", "either"])
-@pytest.mark.parametrize("method", [m for m in PLAN.methods if "guess" not in m])
+@pytest.mark.parametrize(
+    "method", [m for m in PLAN.methods if "guess" not in m and "careful" not in m]
+)
 def test_every_method_solves_the_worlds_it_should(method: str, cause: str) -> None:
     """With a huge drop and plenty of trials each method must do what it is designed to do."""
     if (method.partition(" + ")[0], cause) in CANNOT and "recheck" not in method:
         pytest.skip("outside what this design can see")
-    options = {"sure": 0.8} if "maths" in method else {} if method == "blamebox" else EASY
+    # Adding one change at a time cannot tell "either one is enough" from "one culprit, beside a
+    # change that needs another", so that design is never more than 59% sure of a pair.
+    options = {"sure": 0.5} if "maths" in method else {} if method == "blamebox" else EASY
     world = build(Case("easy", cause, drop=9.0, uneven=0.1), 11, 960)
     verdict = make(method, options)(world, 11)
     assert grade(verdict, world.truth) == "right", (verdict, world.truth)
@@ -160,14 +171,15 @@ def test_the_plan_covers_every_kind_of_cause_and_keeps_the_seeds_apart() -> None
 def test_confirming_backs_a_right_name_and_catches_a_wrong_one() -> None:
     """The cause is a pair that only does harm together. Half of it is no culprit."""
     for seed in range(5):
-        world = build(Case("t", "together", drop=8, uneven=0), seed, 10)
+        world = build(Case("t", "together", drop=8, uneven=0), seed, 1000)
         assert world.truth is not None
         a, b = world.truth.changes
-        assert check_name(world, named(world.truth)) == "confirmed"
-        assert check_name(world, named(one(a))) == "partly confirmed"
+        assert check_name(world, named(world.truth))[0] == "It was"
+        assert check_name(world, named(one(a)))[0] == "It was probably"
         innocent = next(c for c in range(world.changes) if c not in (a, b))
-        assert check_name(world, named(one(innocent))) == "not confirmed"
-        assert check_name(world, NOTHING) == ""
+        # An innocent change never gets clear, so its check takes every round there is.
+        assert check_name(world, named(one(innocent))) == ("It may have been", 6 * 4 * 12)
+        assert check_name(world, NOTHING) == ("", 0)
 
 
 def test_changed_code_is_noted_and_new_results_are_not(

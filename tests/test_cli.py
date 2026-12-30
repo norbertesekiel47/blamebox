@@ -1,5 +1,6 @@
 """The commands a person types, from two YAML files to the report. Only Docker is replaced."""
 
+import asyncio
 import html
 import json
 import re
@@ -43,6 +44,7 @@ class Fake:
 
         async def execute(launch: Launch) -> Outcome:
             self.launched.append(launch.id)
+            await asyncio.sleep(0)  # so that the trials of a batch run side by side
             crashes = self.crash(launch)
             saved = folder / "trials" / launch.id / ("exception.txt" if crashes else OUTPUT)
             saved.parent.mkdir(parents=True)
@@ -106,7 +108,7 @@ def test_plan_lists_every_change_and_runs_nothing(
     for label in ("model", "version", "Finishing", "check-your-work", "effort", "docs-search"):
         assert label in printed
     assert "Nothing has been run" in printed
-    assert "confirming the culprit         96            $4.80" in printed
+    assert "checking the culprit          176            $8.80" in printed  # what $10 leaves
     assert not fake.launched
 
 
@@ -126,7 +128,7 @@ def test_from_two_files_to_a_confirmed_culprit(
     out = tmp_path / "run"
     assert main(command(out)) == 0
     first, printed = list(fake.launched), capsys.readouterr().out
-    assert 'It was: model and prompt section "Finishing", only together' in printed
+    assert 'It was the model and the prompt section "Finishing", together' in printed
     assert "Confirmed." in printed
     sizes = dict(re.findall(r"^  (.*?): (.*?), between -?\d+ and \d+$", printed, re.MULTILINE))
     assert re.fullmatch(r"\d+ points lower", sizes["good, against good plus the culprit"])
@@ -272,7 +274,11 @@ def test_crashes_are_reported_and_blamed(
     fake.crash = lambda launch: bool(launch.config >> 5 & 1)
     assert main(command(tmp_path)) == 0
     printed = capsys.readouterr().out
-    assert 'It was: MCP server "docs-search", and with it the agent crashes' in printed
+    assert 'It was the MCP server "docs-search", and with it the agent crashes' in printed
+    # The last line before the verdict is about the question that the verdict answers.
+    progress = re.findall(r"^ *\d+ trials .*$", printed, re.MULTILINE)
+    assert progress[-1].endswith('what makes it crash: MCP server "docs-search"')
+    assert "nothing has run yet" in progress[0]
     source = (tmp_path / "report.html").read_text()
     assert "<DockerError>" not in source  # an exception name is data, never markup
     assert "&lt;DockerError&gt;" in source
@@ -425,6 +431,35 @@ def test_a_limit_can_be_raised_but_not_lowered(
     assert len(fake.launched) == launched
 
 
+def test_a_run_file_without_its_run_is_named(
+    fake: Fake, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(command(tmp_path)) == 0
+    (tmp_path / "run.json").write_text("{}")
+    assert main(["report", str(tmp_path)]) == 2
+    assert "run.json is damaged" in capsys.readouterr().err
+
+
+def test_a_task_or_two_come_with_a_warning(
+    fake: Fake, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["plan", GOOD, BAD, "--tasks", "bench/tasks"]) == 0
+    assert "With only" not in capsys.readouterr().out
+    shutil.copytree("bench/tasks/slugs", tmp_path / "slugs")
+    assert main(["plan", GOOD, BAD, "--tasks", str(tmp_path)]) == 0
+    assert "With only 1 task, expect" in capsys.readouterr().out
+
+
+def test_the_saved_command_is_the_one_that_was_typed(
+    fake: Fake, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for program, says in (("bin/blamebox", "blamebox"), ("x/__main__.py", "python -m blamebox")):
+        out = tmp_path / says
+        monkeypatch.setattr("sys.argv", [program, *command(out)])
+        assert main() == 0
+        assert read_json(out / "run.json")["command"].startswith(f"uv run {says} run bench/")
+
+
 @pytest.mark.parametrize("name", ["run.json", "verdict.json"])
 def test_a_damaged_file_is_named(
     fake: Fake, tmp_path: Path, capsys: pytest.CaptureFixture[str], name: str
@@ -462,7 +497,7 @@ def test_tied_changes_are_one_change(
     assert main(command(tmp_path, "--tie", "3,1")) == 0
     printed = capsys.readouterr().out
     assert "5 changes between good and bad" in printed
-    assert 'It was: model tied to prompt section "Finishing"' in printed
+    assert 'It was the model tied to prompt section "Finishing"' in printed
     text = Page((tmp_path / "report.html").read_text()).text
     assert "It was the model tied to" in text
     assert "model and Finishing" in text
@@ -501,7 +536,7 @@ def test_changes_that_need_each_other_are_mentioned_and_not_blamed(
     source = (tmp_path / "report.html").read_text()
     text = Page(source).text
     assert "Nothing got worse" in text
-    assert "need each other: each breaks the agent without the other" in text
+    assert "belong together: with only one of them, the agent can break" in text
     assert "guilty" not in source.partition("<body")[2]
 
 
@@ -605,7 +640,7 @@ def test_the_headline_says_what_the_check_found(
     fake.check = passes
     assert main(command(tmp_path, "--confirm-repeats", "1")) == 0
     printed, page = capsys.readouterr().out, source(tmp_path)
-    assert f'\n{opens}: model and prompt section "Finishing", only together\n' in printed
+    assert f'\n{opens} the model and the prompt section "Finishing", together\n' in printed
     title, _, support = page.partition("<h1>")[2].partition("</h1>")
     assert title.startswith(f"{opens} the <b>model</b> and the")
     assert found in Page(support.partition("</div>")[0]).text
@@ -627,7 +662,7 @@ def test_a_run_with_one_or_two_changes_ends_with_a_report(
     assert main(command(tmp_path / "run", **configs)) == 0
     printed, page = capsys.readouterr().out, source(tmp_path / "run")
     assert f"{count} change{'s' * (count - 1)} between good and bad" in printed
-    assert "It was: model\nConfirmed." in printed
+    assert "It was the model\nConfirmed." in printed
     assert "It was the model" in Page(page).text
     data = replayed(tmp_path / "run")
     assert sum(band[-1] for band in data["bands"]) == pytest.approx(1, abs=1e-3)
@@ -650,6 +685,10 @@ def test_the_report_can_be_watched_while_the_run_is_going(
     assert "No trial has finished yet" in seen[0]
     assert "docs-search" in seen[0]  # the changes are known before the first trial
     assert "new trials are checking its answer" in seen[-1]
+    # A trial that is running has not crashed, and nobody knows its cost yet.
+    assert any("class='mark running'" in page for page in seen)
+    assert not any("Cut off" in page or "id=crashed" in page for page in seen)
+    assert not any("reported no cost" in page for page in seen)
     counts = [int(n) for page in seen for n in re.findall(r"(\d+) trials finished so far", page)]
     assert counts == sorted(counts)
     assert len(set(counts)) > 15
@@ -660,7 +699,7 @@ def test_a_stopped_run_leaves_a_page_that_says_so(
     fake: Fake, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     def stop(launch: Launch) -> bool:
-        if len(fake.launched) == 30:
+        if len(fake.launched) >= 30:
             signal.raise_signal(signal.SIGINT)  # what Ctrl-C does
         return False
 
@@ -678,7 +717,7 @@ def test_a_stopped_run_leaves_a_page_that_says_so(
 def test_without_an_answer_the_chart_starts_with_the_top_of_the_list(
     fake: Fake, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert main(command(tmp_path, "--max-trials", "140")) == 0
+    assert main(command(tmp_path, "--max-trials", "132")) == 0
     printed = capsys.readouterr().out
     text, data = Page(source(tmp_path)).text, replayed(tmp_path)
     assert "Can't tell which change it was" in text

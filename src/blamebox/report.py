@@ -13,20 +13,27 @@ import numpy as np
 
 from blamebox.config import short
 from blamebox.explanations import Kind
-from blamebox.reading import RESULT, Chart, Mixes, Run, chart, mixes, read_run, split_label
+from blamebox.reading import Chart, Mixes, Run, chart, mixes, read_run, split_label
 from blamebox.runner import Launch, save_text
 from blamebox.search import (
     NEED_EACH_OTHER,
     NOTHING_MUCH,
     ONLY_HERE,
     Standing,
+    blamed,
     chance,
     counted,
     likeliest,
     sentence,
 )
 
-WORDS = {"pass": "Passed", "fail": "Failed", "crash": "Crashed", "lost": "Cut off"}
+WORDS = {
+    "pass": "Passed",
+    "fail": "Failed",
+    "crash": "Crashed",
+    "lost": "Cut off",
+    "running": "Running",
+}
 
 # --- Words -------------------------------------------------------------------------------------
 
@@ -40,7 +47,7 @@ def _breakable(name: str) -> str:
 
 def _headline(run: Run) -> tuple[str, str]:
     """The verdict in one sentence, and what backs it up. Both say what the check found."""
-    v, names = run.verdict, [f"the <b>{escape(run.labels[c])}</b>" for c in run.culprits]
+    v, names = run.verdict, [f"<b>{escape(run.labels[c])}</b>" for c in run.culprits]
     if v is None:
         return "Still running" if run.live else "Not finished yet", _so_far(run)
     searched, likely = counted(run.beliefs[-1][0], "trial"), chance(v["probability"])
@@ -57,13 +64,11 @@ def _headline(run: Run) -> tuple[str, str]:
         suspects = sentence(escape(v["likeliest"])) if v["likeliest"] else ""
         return "Can't tell which change it was", " ".join(filter(None, [said, suspects, advice]))
     if run.about_crashes:
-        return f"It was {names[0]}", f"{_crashed_with_it(run)} {sure} A crash is not checked again."
-    title = {
-        Kind.ONE: "{0}",
-        Kind.TOGETHER: "{0} and {1}, together",
-        Kind.EITHER: "{0}, and also {1}",
-    }[Kind(v["kind"])].format(*names)
-    title = f"{v['standing']} {title}"
+        return (
+            f"It was the {names[0]}",
+            f"{_crashed_with_it(run)} {sure} A crash is not checked again.",
+        )
+    title = f"{v['standing']} {blamed(Kind(v['kind']), names)}"
     new = counted(run.fresh, "new trial")
     if run.standing is Standing.OPEN:
         return title, (
@@ -84,7 +89,7 @@ def _so_far(run: Run) -> str:
     done = sum(outcome is not None for _, outcome in run.log)
     open_ = len(run.log) - done
     said = f"{counted(done, 'trial')} finished so far" if done else "No trial has finished yet"
-    said += f", and {open_} still running or cut off." if open_ else "."
+    said += f", and {open_} still running{'' if run.live else ' or cut off'}." if open_ else "."
     if run.fresh:
         said += " The search has ended, and new trials are checking its answer."
     if run.learned:
@@ -121,7 +126,7 @@ def _crashed_with_it(run: Run) -> str:
 def _cost(run: Run) -> str:
     settings, mixes = run.about["settings"], len({x.config for x, _ in run.log})
     minutes = sum(o.seconds for _, o in run.log if o) / 60
-    unknown = sum(o is None or o.cost is None for _, o in run.log)
+    unknown = sum(o.cost is None if o else not run.live for _, o in run.log)
     guess = (
         f" That is partly an estimate: {counted(unknown, 'trial')} reported no cost, and each "
         f"counts as about ${settings['dollars_per_trial']:.2f}."
@@ -196,6 +201,12 @@ def _confirmation(run: Run, ran: Mixes) -> str:
     if run.verdict["narrow"]:
         said.append(ONLY_HERE.format(" and ".join(run.verdict["narrow"])))
     more = "".join(f" {escape(s)}" for s in said if s)
+    rounds = run.about["settings"]["confirm_repeats"]
+    how = "to check it"
+    if rounds > 1:
+        how = (
+            f"in at most {rounds} rounds, until the answer was clear. The intervals allow for that"
+        )
     bad, guilty = 2 ** len(run.labels) - 1, sum(1 << c for c in run.culprits)
     duels = _comparison(run, ran, c["adding"], 0, guilty)
     rest = ""
@@ -212,7 +223,7 @@ def _confirmation(run: Run, ran: Mixes) -> str:
 <section class=proof>
   <h2>{escape(result.capitalize())}, on trials the search never saw</h2>
   <p class=lead>The search picks whatever looks worst, so its own trials overstate the drop.
-  These {run.fresh} were run afterwards, to check it.{more}</p>
+  These {run.fresh} were run afterwards, {how}.{more}</p>
   <div class=duels>{duels}</div>{rest}
 </section>"""
 
@@ -375,7 +386,7 @@ def _matrix(run: Run, ran: Mixes) -> str:
     searched = {x.batch for x, outcome in run.log if outcome and x.phase == "search"}
     steps = {batch: i for i, batch in enumerate(sorted(searched), 1)}
     for launch, outcome in run.log:
-        kind = RESULT[outcome.passed] if outcome else "lost"
+        kind = run.result(outcome)
         seen.add(kind)
         says = f"{WORDS[kind]}: {ran.names[launch.config]}, {launch.task}"
         says += ", in the check" if launch.phase == "confirm" else ", in the search"
@@ -436,6 +447,7 @@ def _matrix(run: Run, ran: Mixes) -> str:
             + ("</li>" if run.about_crashes else ", not counted</li>")
             if seen & {"crash", "lost"}
             else "",
+            "<li><i class='mark running'></i>Running</li>" if "running" in seen else "",
             "<li><span class=check><i class='mark pass'></i></span>Run later, as the check</li>"
             if run.fresh
             else "",
@@ -446,7 +458,7 @@ def _matrix(run: Run, ran: Mixes) -> str:
     linked = any(_files(run, launch.id) for launch, _ in run.log)
     opens = ", and opens what its tests printed" if linked else ""
     return f"""
-<section>
+<section class=trials>
   <h2>Every trial</h2>
   <p class=lead>A row is one mix of the two configs: a switch that is on takes that change from the
   bad one, in the order of the list above. A mark is one trial on one task{opens}.</p>
@@ -467,7 +479,8 @@ def _exceptions(run: Run, ran: Mixes) -> str:
     groups: dict[str, list[Launch]] = defaultdict(list)
     for launch, outcome in run.log:
         if outcome is None:
-            groups["Cut off, so there is no result"].append(launch)
+            if not run.live:
+                groups["Cut off, so there is no result"].append(launch)
         elif outcome.exceptions:
             groups[", ".join(outcome.exceptions)].append(launch)
         elif outcome.passed is None:

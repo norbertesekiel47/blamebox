@@ -3,9 +3,11 @@
     uv run python bench/tune.py                # all of them, 6 minutes on a busy machine
     uv run python bench/tune.py "our maths"    # only those with this in their name
 
-Every method is tuned for the headline metric itself, separately at each budget: right verdicts
-minus wrong ones, over all supported cases. Tuning for right verdicts alone would only teach
-them to guess.
+Every method is tuned twice at each budget, over all supported cases together. Once for right
+verdicts minus wrong ones, which makes most of them guess. And once, called "careful", for right
+verdicts among the settings that are wrong in at most 5% of the cases. That is the comparison with
+Blamebox at the same standard. If no setting is that careful, the one with the fewest mistakes is
+taken.
 """
 
 import itertools
@@ -20,22 +22,24 @@ from typing import Any
 
 from blamebox.engine import decide, infer
 from blamebox.methods import fixed_settings, make
-from blamebox.simbench import UNFINISHED, Plan, cap, grade, load, net, one_thread_each
+from blamebox.simbench import MISTAKES, UNFINISHED, Plan, cap, grade, load, one_thread_each
 from blamebox.worlds import Case, build
 
 FIXED = [
-    {"alpha": a, "correct": c} for a in (0.01, 0.05, 0.1, 0.2, 0.3, 0.4) for c in (False, True)
+    {"alpha": a, "correct": c}
+    for a in (0.001, 0.003, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.4)
+    for c in (False, True)
 ]
 DELTA = [
     {"alpha": a, "controls": c, "repeats": r}
     for a, c, r in itertools.product(
-        (0.01, 0.02, 0.05, 0.1, 0.2, 0.3), (1, 3, 5, 8, 12), (1, 2, 4, 6, 9)
+        (0.001, 0.003, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3), (1, 3, 5, 8, 12), (1, 2, 4, 6, 9)
     )
 ]
 MATHS = [
     {"sure": p, "evidence_over_chance": e, "sure_nothing": n}
     for p, e, n in itertools.product(
-        (0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 0.95),
+        (0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 0.97),
         (1.0, 5.0, 20.0),
         (0.02, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.7, 0.9),
     )
@@ -50,6 +54,8 @@ GRIDS: dict[str, list[dict[str, Any]]] = {
     "random mixes + our maths": MATHS,
 }
 WORLDS = 40
+CAREFUL = 0.05
+"""Share of all cases that a careful setting may get wrong."""
 
 Key = tuple[str, int, int]
 
@@ -94,23 +100,25 @@ def main() -> None:
             for key, result in results:
                 tally[key][result] += 1
     saved = Path("bench/results/tuning.json")
-    best = json.loads(saved.read_text())
+    best: dict[str, Any] = json.loads(saved.read_text())
     for name in names:
         grid = GRIDS[name]
         for rounds in plan.rounds:
-            nets = [
-                sum(net(g) * n for g, n in tally[name, rounds, i].items()) for i in range(len(grid))
+            n = sum(tally[name, rounds, 0].values())
+            found: list[dict[str, Any]] = [
+                {
+                    "options": options,
+                    "right": tally[name, rounds, i]["right"] / n,
+                    "wrong": sum(tally[name, rounds, i][g] for g in MISTAKES) / n,
+                }
+                for i, options in enumerate(grid)
             ]
-            ranked = sorted(range(len(grid)), key=lambda i: -nets[i])
-            top = ranked[0]
-            n = sum(tally[name, rounds, top].values())
-            best[f"{name} @ {rounds}"] = {
-                "options": grid[top],
-                "right": tally[name, rounds, top]["right"] / n,
-                "net": nets[top] / n,
-                "net_of_worst_option": nets[ranked[-1]] / n,
-            }
-            print(name, f"{rounds}x", json.dumps(best[f"{name} @ {rounds}"]))
+            careful = [f for f in found if f["wrong"] <= CAREFUL]
+            careful = careful or [min(found, key=lambda f: f["wrong"])]
+            best[f"{name} @ {rounds}"] = max(found, key=lambda f: f["right"] - f["wrong"])
+            best[f"{name}, careful @ {rounds}"] = max(careful, key=lambda f: f["right"])
+            for title in (f"{name} @ {rounds}", f"{name}, careful @ {rounds}"):
+                print(title, json.dumps(best[title]), flush=True)
     saved.write_text(json.dumps(best, indent=1) + "\n")
 
 

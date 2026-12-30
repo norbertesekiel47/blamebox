@@ -219,6 +219,36 @@ def test_changes_that_need_each_other_are_not_an_accusation() -> None:
     assert (verdict.outcome, verdict.explanation) == (Outcome.NO_REGRESSION, split(1, 2))
 
 
+def needs(config: int, first: int, second: int) -> bool:
+    """The first change breaks the agent unless the second one is there too."""
+    return bool(config >> first & 1) and not config >> second & 1
+
+
+def test_a_change_that_needs_another_is_not_an_accusation() -> None:
+    """The bad config has both and works. The second does no harm alone, unlike the first."""
+    settings = Settings(changes=6, tasks=8, max_trials=400)
+    assert search(settings, lambda c, _: needs(c, 1, 4), (0.8, 0.1))[0] is Outcome.NO_REGRESSION
+    assert search(settings, lambda c, _: needs(c, 4, 1), (0.8, 0.1))[0] is Outcome.NO_REGRESSION
+    for first, second in ((1, 4), (4, 1)):
+        history = [Trial(c, t, not needs(c, first, second)) for c in range(64) for t in range(2)]
+        assert beliefs(history, replace(settings, tasks=2))[split(1, 4)] > 0.9
+
+
+@pytest.mark.parametrize("both_ways", [False, True])
+def test_finds_the_culprit_beside_a_change_that_needs_another(both_ways: bool) -> None:
+    """Good plus change 2 is broken too, so it looks as if 2 and 5 each do harm alone."""
+
+    def broken(config: int, task: int) -> bool:
+        other = both_ways and needs(config, 3, 2)
+        return bool(config >> 5 & 1) or needs(config, 2, 3) or other
+
+    settings = Settings(changes=8, tasks=10, max_trials=400)
+    outcome, explanation, _ = search(settings, broken, (0.85, 0.15))
+    assert (outcome, explanation) == (Outcome.NAMED, one(5))
+    every_mix = [Trial(c, t, not broken(c, t)) for c in range(64) for t in range(2)]
+    assert beliefs(every_mix, Settings(changes=6, tasks=2, max_trials=400))[one(5)] > 0.9
+
+
 @pytest.mark.parametrize("kind", ["together", "either"])
 def test_declines_to_name_three_changes(kind: str) -> None:
     trio = Explanation(together(0, 1).kind if kind == "together" else either(0, 1).kind, (1, 4, 6))

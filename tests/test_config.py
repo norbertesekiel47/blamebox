@@ -153,6 +153,9 @@ def test_a_value_is_shown_if_it_is_plain_words_or_a_number(value: Any, shown: st
         "mcp_servers: [{name: docs, headers: {Authorization: Basic aHVudGVyMg}}]",
         "env: {NOTE: 'sk-live-12345678 ${HOME}'}",
         "env: {API_KEY: 'hunter2 ${HOME}'}",
+        "settings: {extra_args: '--password=hunter2-hunter2'}",
+        "settings: {webhook: 'https://hooks.slack.com/services/T0/B0/abc12345678'}",
+        "settings: {notify: 'https://discord.com/api/webhooks/12345678/abc'}",
     ],
 )
 def test_refuses_a_secret_written_into_the_file(tmp_path: Path, where: str) -> None:
@@ -168,6 +171,7 @@ def test_refuses_a_secret_written_into_the_file(tmp_path: Path, where: str) -> N
     [
         "env: {API_KEY: '${MY_KEY}'}",
         "env: {DATABASE_URL: '${DATABASE_URL}'}",
+        "settings: {extra_args: '--password=${MY_PASSWORD}', max_tokens: '--max-tokens=500'}",
         "mcp_servers: [{name: docs, headers: {Authorization: 'Bearer ${MY_KEY}'}}]",
         "mcp_servers: [{name: docs, url: 'https://docs.example:8080/x@2'}]",
     ],

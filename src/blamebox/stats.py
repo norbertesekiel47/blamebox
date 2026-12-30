@@ -3,6 +3,10 @@
 from math import comb, sqrt
 
 Z95 = 1.959963984540054
+LOOKS = (Z95, 2.178, 2.289, 2.361, 2.413, 2.453, 2.485, 2.512)
+"""How wide a 95% interval has to be, in standard errors, if someone looks at it up to 1, 2, 3...
+times and stops as soon as it is clear. Pocock's constants, from group sequential trials in
+medicine. With the usual 1.96 and six looks, pure noise would seem clear in 15% of cases."""
 
 
 def fisher_worse(passed: int, total: int, passed_ref: int, total_ref: int) -> float:
@@ -29,7 +33,9 @@ def wilson(hits: int, total: int, z: float = Z95) -> tuple[float, float]:
     return max(0.0, centre - half), min(1.0, centre + half)
 
 
-def difference(hits: int, total: int, hits_ref: int, total_ref: int) -> tuple[float, float, float]:
+def difference(
+    hits: int, total: int, hits_ref: int, total_ref: int, z: float = Z95
+) -> tuple[float, float, float]:
     """How far the first rate is below the reference, with Newcombe's 95% interval.
 
     It combines two Wilson intervals, so it holds up with few trials and with rates near 0 or 1.
@@ -37,7 +43,7 @@ def difference(hits: int, total: int, hits_ref: int, total_ref: int) -> tuple[fl
     if not total or not total_ref:
         return 0.0, -1.0, 1.0
     p, ref = hits / total, hits_ref / total_ref
-    (low, high), (ref_low, ref_high) = wilson(hits, total), wilson(hits_ref, total_ref)
+    (low, high), (ref_low, ref_high) = wilson(hits, total, z), wilson(hits_ref, total_ref, z)
     drop = ref - p
     return (
         drop,

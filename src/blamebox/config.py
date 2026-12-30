@@ -56,6 +56,8 @@ _SECRET_WORDS = frozenset(
 _SECRET_VALUE = re.compile(
     r"\b(?:sk|pk|rk)[-_][\w-]{8,}|\bgh[a-z]_\w{10,}|\bgithub_pat_\w+|\bxox[a-z]-\S+"
     r"|\bAKIA[0-9A-Z]{12,}|\beyJ[\w-]{10,}\.|\bBearer\s+\S+|://[^/\s:@]*:[^/\s@]+@"
+    r"|(?i:password|passwd|token|secret|api[-_]?key)=[^\s&]+"
+    r"|hooks\.slack\.com/\w+/\w|/api/webhooks/\d|webhook\.office\.com/\w"
 )
 _SCHEMES = ("", "bearer", "basic", "token")
 """What may stand next to a reference in a value with a secret name: "Bearer ${MY_TOKEN}"."""
@@ -323,7 +325,7 @@ def tie(changes: tuple[Change, ...], groups: Iterable[Sequence[int]]) -> tuple[C
         if len(set(group)) < 2 or not set(group) <= set(first):
             raise ConfigError(
                 f"cannot tie {', '.join(map(str, group))}. Give two or more numbers from the list "
-                "that plan shows, and each number once"
+                "that plan shows, and each number once. To tie three, give --tie 1,3,6"
             )
         lead, *rest = sorted(set(group))
         first[lead] += [change for n in rest for change in first.pop(n)]

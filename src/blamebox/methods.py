@@ -204,7 +204,8 @@ FIXED_KINDS = ("leave-one-out", "add-one-in", "random mixes")
 
 
 def make(name: str, options: dict[str, Any]) -> Method:
-    """A method by the name used in the benchmark file."""
+    """A method by the name used in the benchmark file. A careful one only has other settings."""
+    name = name.removesuffix(", careful")
     options = {k: tuple(v) if isinstance(v, list) else v for k, v in options.items()}
     if name == "blamebox":
         return partial(blamebox, overrides=options)
