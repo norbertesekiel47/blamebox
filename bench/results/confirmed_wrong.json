@@ -1,0 +1,327 @@
+{
+ "command": "uv run python bench/confirmed_wrong.py",
+ "commit": "0152b5655758c43cddfa4c4ac9b7e340668f69af",
+ "uncommitted_changes": false,
+ "plan_sha256": "d0e112423a9ae25c066a9a6b76578d196f431a3779897383fb6f1f7494a7d476",
+ "machine": "macOS-27.2-arm64-arm-64bit",
+ "names": 45,
+ "undoing_it_helps": 45,
+ "undoing_it_repairs_all": 36,
+ "rows": [
+  {
+   "case": "either, drops add up",
+   "seed": 5000013,
+   "named": "3 and 6, only together",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "either, drops add up",
+   "seed": 5000036,
+   "named": "4 and 5, only together",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "either, drops add up",
+   "seed": 5000061,
+   "named": "2 and 6, only together",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "either, drops add up",
+   "seed": 5000128,
+   "named": "5 and 8, only together",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "either, on different tasks",
+   "seed": 5000028,
+   "named": "3",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": false
+  },
+  {
+   "case": "either, on different tasks",
+   "seed": 5000040,
+   "named": "2",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": false
+  },
+  {
+   "case": "either, on different tasks",
+   "seed": 5000048,
+   "named": "1",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": false
+  },
+  {
+   "case": "either, on different tasks",
+   "seed": 5000073,
+   "named": "6",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": false
+  },
+  {
+   "case": "either, on different tasks",
+   "seed": 5000096,
+   "named": "7",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": false
+  },
+  {
+   "case": "either, on different tasks",
+   "seed": 5000118,
+   "named": "3",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": false
+  },
+  {
+   "case": "either, on different tasks",
+   "seed": 5000164,
+   "named": "6",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": false
+  },
+  {
+   "case": "either, on different tasks",
+   "seed": 5000179,
+   "named": "4",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": false
+  },
+  {
+   "case": "either, one hides a weaker one",
+   "seed": 5000147,
+   "named": "7",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": false
+  },
+  {
+   "case": "one of 12 changes",
+   "seed": 5000151,
+   "named": "4 and 8, only together",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "one, beside one that needs another",
+   "seed": 5000072,
+   "named": "either 2 or 4, each does harm alone",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "one, beside one that needs another",
+   "seed": 5000074,
+   "named": "either 5 or 6, each does harm alone",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "one, beside one that needs another",
+   "seed": 5000145,
+   "named": "either 2 or 5, each does harm alone",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "one, beside one that needs another",
+   "seed": 5000148,
+   "named": "either 2 or 4, each does harm alone",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "one, clear drop",
+   "seed": 5000098,
+   "named": "3 and 7, only together",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "one, easy tasks",
+   "seed": 5000035,
+   "named": "5 and 7, only together",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "one, hard tasks",
+   "seed": 5000015,
+   "named": "either 2 or 6, each does harm alone",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "one, hard tasks",
+   "seed": 5000026,
+   "named": "either 3 or 7, each does harm alone",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "one, hard tasks",
+   "seed": 5000097,
+   "named": "either 4 or 7, each does harm alone",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "one, hard tasks",
+   "seed": 5000189,
+   "named": "either 2 or 4, each does harm alone",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "one, slow drift",
+   "seed": 5000098,
+   "named": "3 and 7, only together",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "one, some bad batches",
+   "seed": 5000032,
+   "named": "either 3 or 8, each does harm alone",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "one, sudden jump",
+   "seed": 5000098,
+   "named": "3 and 7, only together",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "three, tangled",
+   "seed": 5000006,
+   "named": "2 and 5, only together",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "three, tangled",
+   "seed": 5000009,
+   "named": "3 and 5, only together",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "three, tangled",
+   "seed": 5000025,
+   "named": "3 and 4, only together",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "three, tangled",
+   "seed": 5000034,
+   "named": "2 and 4, only together",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "three, tangled",
+   "seed": 5000059,
+   "named": "7 and 8, only together",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "three, tangled",
+   "seed": 5000074,
+   "named": "5 and 6, only together",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "three, tangled",
+   "seed": 5000094,
+   "named": "5 and 6, only together",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "three, tangled",
+   "seed": 5000120,
+   "named": "2 and 8, only together",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "three, tangled",
+   "seed": 5000127,
+   "named": "2 and 7, only together",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "three, tangled",
+   "seed": 5000148,
+   "named": "2 and 4, only together",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "three, tangled",
+   "seed": 5000158,
+   "named": "2 and 5, only together",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "three, tangled",
+   "seed": 5000162,
+   "named": "2 and 7, only together",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "three, tangled",
+   "seed": 5000165,
+   "named": "3 and 7, only together",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "three, tangled",
+   "seed": 5000170,
+   "named": "4 and 6, only together",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "three, tangled",
+   "seed": 5000175,
+   "named": "2 and 8, only together",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "three, tangled",
+   "seed": 5000177,
+   "named": "1 and 8, only together",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "three, tangled",
+   "seed": 5000185,
+   "named": "6 and 8, only together",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  },
+  {
+   "case": "three, tangled",
+   "seed": 5000189,
+   "named": "2 and 4, only together",
+   "undoing_it_helps": true,
+   "undoing_it_repairs_all": true
+  }
+ ]
+}

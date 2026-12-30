@@ -199,8 +199,11 @@ few repeats are needed, and halving the list of changes works too. When nothing 
 debugging is cheaper, since it stops right after comparing good with bad.
 
 **Causes of three or more changes are declined, not found.** Neither are three separate culprits. The
-one exception is a single culprit next to two changes that need each other. A pair of culprits next
-to two such changes is four changes, and beyond the list.
+one exception is a single culprit next to two changes of which one or both need the other. A pair of
+culprits next to two such changes is four changes, and beyond the list. In a test with 240 such
+worlds and 480 trials each, Blamebox found the pair in 59 and named one half of it in 48. In 119 it
+said "can't tell", in 13 that nothing had got worse, and in one it blamed the wrong pair. If you know
+that two changes belong together, `--tie` makes them one, and the difficulty is gone.
 
 **It assumes that trials do not affect each other and that the agent stays the same.** If the model
 behind the name changes during the run, or the provider is slower at night, that can look like an

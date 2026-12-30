@@ -10,7 +10,8 @@ runs the check.
 import json
 import re
 import sys
-from collections.abc import Callable
+import tomllib
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
@@ -28,7 +29,18 @@ NAMES = {
     "add-one-in + our maths": "Add one in, our scoring",
     "random mixes + our maths": "Random mixes, our scoring",
 }
+SIMPLER = [m for m in NAMES if m != "blamebox"]
 OUR_SCORING = [m for m in NAMES if m.endswith("our maths")]
+GUESS = "blamebox, best guess"
+
+
+def careful(method: str) -> str:
+    """The same method with the settings that kept its mistakes under 5% on other seeds."""
+    return f"{method}, careful"
+
+
+def name_of(method: str) -> str:
+    return "**Blamebox**" if method == GUESS else NAMES[method.removesuffix(", careful")]
 
 
 BUDGETS = {1: "smallest", 2: "middle", 4: "largest"}
@@ -54,21 +66,22 @@ def scores(right: float, wrong: float) -> str:
     return f"{percent(right)}\N{NO-BREAK SPACE}/\N{NO-BREAK SPACE}{percent(wrong, 1)}"
 
 
-def _best(methods: list[str]) -> Json:
+def _best(methods: Iterable[str]) -> Json:
     """The one that did best over all cases at the largest budget, by right minus mistakes."""
+    methods = set(methods)
     rows = [r for r in read("simulated")["headline"] if r["rounds"] == 4 and r["method"] in methods]
     best: Json = max(rows, key=lambda r: float(r["net"]))
     return best
 
 
 def headline() -> str:
-    ours, best = _best(["blamebox"]), _best([m for m in NAMES if m != "blamebox"])
-    name = NAMES[best["method"]].lower()
+    ours, best = _best(["blamebox"]), _best(map(careful, SIMPLER))
+    name = name_of(best["method"]).lower()
     return (
-        f"In {ours['worlds']:,} simulated cases with a known answer and at most 480 trials each, "
-        f"Blamebox was right in **{percent(ours['right'])}** and wrong in "
-        f"**{percent(ours['mistakes'], 1)}**, with {ours['trials']:.0f} trials on average. In the "
-        f"rest it said that it can't tell. The best of seven simpler methods ({name}) was right in "
+        f"In {ours['worlds']:,} simulated cases with a known answer, Blamebox was right in "
+        f"**{percent(ours['right'])}** and wrong in **{percent(ours['mistakes'], 1)}**, with "
+        f"{ours['trials']:.0f} trials on average. In the rest it said that it can't tell. The best "
+        f"of seven simpler methods ({name}), set to be as careful, was right in "
         f"{percent(best['right'])} and wrong in {percent(best['mistakes'], 1)}, with "
         f"{best['trials']:.0f} trials."
     )
@@ -84,20 +97,55 @@ def kinds() -> str:
     )
 
 
+FISHER = [m for m in SIMPLER if m not in OUR_SCORING]
+
+
 def simulated() -> str:
-    """Of the three methods that share Blamebox's scoring, only the best one."""
-    return _all_methods([m for m in NAMES if m not in OUR_SCORING] + [_best(OUR_SCORING)["method"]])
+    """Everyone careful. Of the methods that share Blamebox's scoring, only the best one."""
+    best = _best(map(careful, OUR_SCORING))["method"]
+    return _all_methods(["blamebox", *map(careful, FISHER), best])
+
+
+def guessing() -> str:
+    """The same with settings for right minus wrong, and Blamebox naming its lead."""
+    return _all_methods([GUESS, *FISHER, _best(OUR_SCORING)["method"]])
+
+
+def settings() -> str:
+    """How loose and how strict the settings of the simpler methods are, from the plan file."""
+    methods = tomllib.loads((ROOT / "bench" / "simulated.toml").read_text())["method"]
+
+    def between(option: str, names: Iterable[str]) -> str:
+        found = [at[option] for name in names for at in methods[name]["at"].values()]
+        return f"{min(found):g} to {max(found):g}"
+
+    tuned = read("tuning")
+    stay = sum(tuned[f"{careful(name)} @ 4"]["wrong"] <= 0.05 for name in FISHER) or "none"
+    return (
+        "Tuned for right minus wrong, the simpler methods choose loose settings: a Fisher test at "
+        f"{between('alpha', FISHER)}, or a certainty of {between('sure', OUR_SCORING)}. To be "
+        f"careful, those with our scoring need {between('sure', map(careful, OUR_SCORING))}. A "
+        "stricter Fisher test accuses less, but it calls more real regressions "
+        f'"nothing regressed". At the largest budget, {stay} of the four methods that use one '
+        "stayed under 5% mistakes at any setting tried. At the middle one, delta debugging only "
+        "does so by hardly ever answering. Blamebox names a culprit at 0.97, and its guess is any "
+        "lead above 0.5."
+    )
 
 
 def our_scoring() -> str:
-    return _all_methods(["blamebox", *OUR_SCORING])
+    return _all_methods(["blamebox", *map(careful, OUR_SCORING)])
+
+
+def our_scoring_guessing() -> str:
+    return _all_methods([GUESS, *OUR_SCORING])
 
 
 def _all_methods(methods: list[str]) -> str:
     found = {(r["method"], r["rounds"]): r for r in read("simulated")["headline"]}
     rows = []
     for method in methods:
-        name = NAMES[method]
+        name = name_of(method)
         by_budget = [found[method, rounds] for rounds in BUDGETS]
         cells = [f"{scores(r['right'], r['mistakes'])}, {r['trials']:.0f}" for r in by_budget]
         rows.append([name, *cells])
@@ -301,16 +349,40 @@ def three_changes() -> str:
 
 def checking() -> str:
     found = read("simulated")["checks"]
-    parts = []
+    openings = ("It was", "Part of it was", "It was probably", "It may have been")
+    rows = []
     for name in ("right", "wrong"):
-        said = found[name]
-        total = sum(said.values())
-        fully, partly = (percent(said[k] / total) for k in ("confirmed", "partly confirmed"))
-        parts.append(f"{total:,} {name} names, it confirmed {fully} fully and {partly} in part")
+        total = sum(found[name].get(opening, 0) for opening in openings)
+        shares = [percent(found[name].get(opening, 0) / total) for opening in openings]
+        rows.append([f"{total:,} {name} names", *shares, f"{found[name]['average trials']:.0f}"])
+    return table(["Headline", *(f'"{o}"' for o in openings), "Trials"], rows)
+
+
+def confirmed_wrong() -> str:
+    found = read("confirmed_wrong")
+    names, helps, repairs = (
+        found[k] for k in ("names", "undoing_it_helps", "undoing_it_repairs_all")
+    )
+    assert names == read("simulated")["checks"]["wrong"]["It was"]
+    helped = "all of them" if helps == names else str(helps)
     return (
-        "After naming a culprit, Blamebox checks it with new trials: 96 with 12 tasks, at the "
-        f"defaults. They are not in the table. Of {parts[0]}. Of {parts[1]}. Its job is to "
-        "measure the drop. It doesn't catch every wrong name."
+        "The check asks whether undoing the named changes repairs the agent. That is what you need "
+        "to know, but it isn't proof that the name is exact. Of the "
+        f'{names} wrong names under "It was", undoing them helps in {helped} and brings the agent '
+        f"all the way back in {repairs}. Those {repairs} have one change too many, leave out a "
+        "third one, or are wrong about how two changes work together. The wrong names include "
+        "those for causes of three changes, where it should have declined."
+    )
+
+
+def cost() -> str:
+    saved = read("simulated")
+    search = _best(["blamebox"])["trials"]
+    return (
+        "A run costs what its trials cost. In the simulations below, a search took "
+        f"{search:.0f} trials on average, and checking a right answer took "
+        f"{saved['checks']['right']['average trials']:.0f} more. `plan` shows the most that your "
+        "limits allow."
     )
 
 
@@ -336,6 +408,7 @@ def sources() -> str:
     rows = []
     for title, name in (
         ("Simulated benchmark", "simulated"),
+        ("Wrong names that the check confirmed", "confirmed_wrong"),
         ("Container benchmark", "container"),
         ("The same without Docker, 200 seeds", "container_rehearsal"),
     ):
@@ -354,11 +427,15 @@ def sources() -> str:
 Blocks = dict[str, Callable[[], str]]
 README: Blocks = {
     "headline": headline,
+    "cost": cost,
     "kinds": kinds,
     "simulated": simulated,
+    "guessing": guessing,
+    "settings": settings,
     "goals": goals,
     "by-cause": by_cause,
     "checking": checking,
+    "confirmed-wrong": confirmed_wrong,
     "behind": behind,
     "nothing-regressed": nothing_regressed,
     "blatant": blatant,
@@ -370,6 +447,7 @@ README: Blocks = {
 RESULTS_PAGE: Blocks = {
     "every-case": every_case,
     "our-scoring": our_scoring,
+    "our-scoring-guessing": our_scoring_guessing,
     "declined": declined,
 }
 PAGES = {"README.md": README, "docs/results.md": RESULTS_PAGE}
