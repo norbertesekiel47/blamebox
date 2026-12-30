@@ -11,7 +11,9 @@ import hashlib
 import json
 import os
 import platform
+import shlex
 import subprocess
+import sys
 import time
 import tomllib
 from collections import defaultdict
@@ -315,14 +317,14 @@ def _git(*args: str) -> str:
     return done.stdout.strip()
 
 
-def provenance(command: str, plan: Path) -> dict[str, Any]:
-    """What a results file needs to be traced back: the command, the commit and the plan.
+def provenance(module: str, plan: Path) -> dict[str, Any]:
+    """What a results file needs to be traced back: the command as typed, the commit and the plan.
 
     Result files do not count as changes: benchmarks rewrite them and never read them.
     """
     code = (":(top)", ":(top,exclude)bench/results")
     return {
-        "command": command,
+        "command": shlex.join(["uv", "run", "python", "-m", module, *sys.argv[1:]]),
         "commit": _git("rev-parse", "HEAD"),
         "uncommitted_changes": bool(_git("status", "--porcelain", "-uno", "--", *code)),
         "plan_sha256": hashlib.sha256(plan.read_bytes()).hexdigest(),
@@ -343,8 +345,7 @@ def main() -> None:
     plan = load(args.plan, args.seeds)
     if args.worlds:
         plan = Plan(**{**plan.__dict__, "worlds": args.worlds})
-    command = f"uv run python -m blamebox.simbench {args.plan} --out {args.out}"
-    source = provenance(command, args.plan)
+    source = provenance("blamebox.simbench", args.plan)
     started = time.time()
     scores = run(plan, args.workers)
     rows = summarise(scores)

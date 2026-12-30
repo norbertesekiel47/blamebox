@@ -352,7 +352,8 @@ async def run(study: Study, out: Path) -> Verdict:
         print(" ".join(sentence(s) for s in (confirmation.result, confirmation.cut_short) if s))
         for c in (confirmation.adding, confirmation.removing, confirmation.leftover):
             drop, low, high = (100 * x for x in c.drop)
-            print(f"  {c.question}: {drop:.0f} points lower [{low:.0f}, {high:.0f}]")
+            size = f"{drop:.0f} points lower" if c.holds else "no clear drop"
+            print(f"  {c.question}: {size}, between {low:.0f} and {high:.0f}")
         if not confirmation.adding.holds and not confirmation.removing.holds:
             hit = hardest_hit(history, verdict.explanation, len(study.tasks))
             narrow = [study.tasks[t].name for t in hit]

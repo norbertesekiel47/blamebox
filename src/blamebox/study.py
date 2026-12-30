@@ -205,7 +205,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     cases = tuple(c for c in cases if not args.only or c.name in args.only)
     if not cases:
         parser.error(f"no case is called {', '.join(args.only)}")
-    source = provenance(f"uv run python -m blamebox.study {args.plan} {args.part}", args.plan)
+    source = provenance("blamebox.study", args.plan)
     result: dict[str, Any]
     if args.part == "truth":
         repeats = args.repeats or raw["truth_repeats"]

@@ -182,6 +182,13 @@ def test_changed_code_is_noted_and_new_results_are_not(
     for args in (("init", "-q"), ("add", "engine.py", "bench"), (*who, "commit", "-qm", "all")):
         subprocess.run(["git", *args], check=True)
     result.write_text("new")
-    assert not provenance("command", code)["uncommitted_changes"]
+    assert not provenance("blamebox.simbench", code)["uncommitted_changes"]
     code.write_text("new")
-    assert provenance("command", code)["uncommitted_changes"]
+    assert provenance("blamebox.simbench", code)["uncommitted_changes"]
+
+
+def test_a_results_file_names_the_command_as_it_was_typed(monkeypatch: pytest.MonkeyPatch) -> None:
+    typed = ["bench/simulated.toml", "--seeds", "development", "--worlds", "2"]
+    monkeypatch.setattr("sys.argv", ["simbench.py", *typed])
+    command = provenance("blamebox.simbench", Path("bench/simulated.toml"))["command"]
+    assert command == f"uv run python -m blamebox.simbench {' '.join(typed)}"

@@ -11,8 +11,6 @@ import argparse
 import asyncio
 import json
 import os
-import shlex
-import sys
 import time
 import tomllib
 from collections import Counter, defaultdict
@@ -209,10 +207,8 @@ def main() -> None:
     parser.add_argument("--methods", action="append", help="run only this method (repeatable)")
     parser.add_argument("--rehearse", type=int, metavar="SEEDS", help="no Docker, other seeds")
     args = parser.parse_args()
-    # The saved file names the command that made it, so it is the command as it was typed.
-    command = shlex.join(["uv", "run", "python", "-m", "blamebox.containerbench", *sys.argv[1:]])
     if args.rehearse:
-        source = provenance(command, args.plan)
+        source = provenance("blamebox.containerbench", args.plan)
         table = rehearse(args.plan, args.rehearse)
         if args.save:
             save(args.save, {**source, "seeds": args.rehearse, "rows": table})
@@ -226,7 +222,7 @@ def main() -> None:
     if args.only and len(cases) != len(set(args.only)):
         parser.error(f"cases are: {', '.join(c.name for c in plan.cases)}")
 
-    source, began = provenance(command, args.plan), time.monotonic()
+    source, began = provenance("blamebox.containerbench", args.plan), time.monotonic()
     rows: list[dict[str, Any]] = []
     mismatches: list[str] = []
     containers = 0

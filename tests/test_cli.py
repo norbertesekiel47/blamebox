@@ -104,6 +104,9 @@ def test_from_two_files_to_a_confirmed_culprit(
     first, printed = list(fake.launched), capsys.readouterr().out
     assert 'It was: model and prompt section "Finishing", only together' in printed
     assert "Confirmed." in printed
+    sizes = dict(re.findall(r"^  (.*?): (.*?), between -?\d+ and \d+$", printed, re.MULTILINE))
+    assert re.fullmatch(r"\d+ points lower", sizes["good, against good plus the culprit"])
+    assert sizes["good, against bad minus the culprit"] == "no clear drop"
     verdict = json.loads((out / "verdict.json").read_text())
     assert (verdict["kind"], verdict["changes"]) == ("together", [0, 2])
     assert verdict["trials"] == len(first) == len(set(first))

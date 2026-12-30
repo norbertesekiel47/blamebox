@@ -85,5 +85,7 @@
  {"file": "src/blamebox/cli.py", "why": "lets a limit be lowered under what was spent", "find": "if now[\"settings\"][limit] < had:", "replace": "if False:", "test": "tests/test_cli.py::test_a_limit_can_be_raised_but_not_lowered"},
  {"file": "src/blamebox/runner.py", "why": "leaves half a file after a kill", "find": "half = path.with_suffix(\".tmp\")", "replace": "half = path", "test": "tests/test_cli.py::test_a_kill_while_saving_keeps_the_old_file"},
  {"file": "src/blamebox/report.py", "why": "blames two changes that need each other", "find": "named = self.verdict and self.verdict[\"kind\"] != Kind.SPLIT", "replace": "named = True", "test": "tests/test_cli.py::test_changes_that_need_each_other_are_mentioned_and_not_blamed"},
- {"file": "src/blamebox/report.py", "why": "says nothing about a passed dollar limit", "find": "if run.dollars > settings[\"max_dollars\"]", "replace": "if False", "test": "tests/test_cli.py::test_a_passed_dollar_limit_is_explained"}
+ {"file": "src/blamebox/report.py", "why": "says nothing about a passed dollar limit", "find": "if run.dollars > settings[\"max_dollars\"]", "replace": "if False", "test": "tests/test_cli.py::test_a_passed_dollar_limit_is_explained"},
+ {"file": "src/blamebox/simbench.py", "why": "leaves options out of the recorded command", "find": ", *sys.argv[1:]])", "replace": ", sys.argv[1]])", "test": "tests/test_benchmark.py::test_a_results_file_names_the_command_as_it_was_typed"},
+ {"file": "src/blamebox/cli.py", "why": "calls a repaired config lower", "find": "if c.holds else \"no clear drop\"", "replace": "if True else \"no clear drop\"", "test": "tests/test_cli.py::test_from_two_files_to_a_confirmed_culprit"}
 ]
