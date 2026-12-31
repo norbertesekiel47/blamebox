@@ -1,0 +1,22 @@
+# A follow-up to the real-agent study, added after its results began to come in.
+#
+#     uv run python -m blamebox.study bench/study/followup.toml followup --out runs/study --max-dollars N
+#
+# Part 1 of the study measured each planted change alone, next to the good config. Blamebox is asked
+# something else: why the bad config, with the plant among harmless changes, does worse than the
+# good one. The first search on `asks-first` answered "no regression", and the bad config had passed
+# 24 of 24 trials. So either Blamebox missed a drop, or the harmless changes hide it and there was
+# none to find. The study could not tell which, because it never measured that config.
+#
+# This does, for every case with a plant and not only for the ones that went wrong. Each config runs
+# `truth_repeats` times on each task, 60 trials, all new:
+#   all kinds   the whole bad config
+#   either      also the bad config without each one of the two, since either alone should be enough
+# A plant does harm in company if each of these does worse than good, by the rule of part 1: the 95%
+# interval of the drop lies above zero.
+#
+# It changes no grade. The study's results stay as its own plan scores them, and the README reports
+# this next to them, as added later. Written when 12 of the 24 searches had been started.
+
+study = "bench/study/study.toml"
+truth_repeats = 5
