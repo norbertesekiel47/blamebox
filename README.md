@@ -275,7 +275,7 @@ The plan files were committed before the runs they describe. A test checks that 
 | [Real agent, the whole bad configs](bench/results/study_followup.json) | `uv run python -m blamebox.study bench/study/followup.toml followup --out runs/study --max-dollars 29 --save bench/results/study_followup.json` | `5353eec` |
 <!-- /sources -->
 
-On a busy laptop with 12 cores, the first took 14 minutes and the second an hour and a half with Docker. Neither needs an API key. The four runs of the real agent do. They took about eight hours in all, and need `docker build -t blamebox-study-base:1 bench/study/base` first. Their trials are in [`bench/results/study_logs`](bench/results/study_logs). The settings of the simpler methods come from `bench/tune.py` and `bench/tune_container.py`, on seeds the benchmarks don't use.
+On a busy laptop with 12 cores, the simulated benchmark takes about half an hour and the container benchmark took an hour and three quarters. Neither needs an API key. The four runs of the real agent do. They took about eight hours in all, and need `docker build -t blamebox-study-base:1 bench/study/base` first. Their trials are in [`bench/results/study_logs`](bench/results/study_logs). The settings of the simpler methods come from `bench/tune.py` and `bench/tune_container.py`, on seeds the benchmarks don't use.
 
 ## Development
 
