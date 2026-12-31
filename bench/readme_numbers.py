@@ -11,6 +11,7 @@ import json
 import re
 import sys
 import tomllib
+from collections import Counter
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
@@ -382,7 +383,8 @@ def cost() -> str:
         "A run costs what its trials cost. In the simulations below, a search took "
         f"{search:.0f} trials on average, and checking a right answer took "
         f"{saved['checks']['right']['average trials']:.0f} more. `plan` shows the most that your "
-        "limits allow."
+        "limits allow. In the study on a real agent, with a cheap model and small tasks, both "
+        f"together cost ${_search_cost():.2f} on average."
     )
 
 
@@ -404,6 +406,143 @@ def containers() -> str:
     return table(["Planted cause", *(NAMES[m].replace("**", "") for m in methods)], rows)
 
 
+PLANTED = {
+    "old-money-section": "An outdated prompt section on amounts and dates",
+    "old-exports-skill": "An outdated skill for CSV exports",
+    "old-handbook-server": "An MCP server with an outdated handbook",
+    "too-few-turns": "A limit of 2 turns",
+    "asks-first": "A prompt section that makes it ask for approval",
+    "log-format-lost": "The log format gone from the prompt and from a skill, where one is enough",
+    "two-ways-to-stop": "The turn limit and the approval section, each enough to do harm",
+    "nothing-regressed": "Nothing, only seven changes that should not matter",
+}
+"""What each case of the real-agent study breaks."""
+
+
+def _measured(name: str) -> dict[str, list[float]]:
+    """Per config of a study file: the drop and its interval, in points."""
+    return {row["config"]: [100 * x + 0.0 for x in row["drop"]] for row in read(name)["configs"]}
+
+
+def interval(drop: list[float]) -> str:
+    return "{:.0f} [{:.0f}, {:.0f}]".format(*(round(x) + 0.0 for x in drop))
+
+
+def _drops() -> dict[str, tuple[str, str]]:
+    """Per case, the drop of the plant alone, and of the whole bad config."""
+    alone, company = _measured("study_truth"), _measured("study_followup")
+    plan = tomllib.loads((ROOT / "bench" / "study" / "study.toml").read_text())
+    found = {}
+    for case in plan["case"]:
+        culprits = case["culprit"]
+        if case["kind"] == "none":  # the only config of more than two changes
+            whole = interval(alone[max(alone, key=lambda name: name.count(" + "))])
+            found[case["name"]] = ("", whole)
+            continue
+        planted = [" + ".join(culprits)] if case["kind"] == "together" else culprits
+        found[case["name"]] = (
+            " and ".join(interval(alone[f"good + {name}"]) for name in planted),
+            interval(company[f"{case['name']}, bad"]),
+        )
+    return found
+
+
+def _searches() -> tuple[list[Json], list[Json]]:
+    """The searches whose plant is real, and those where nothing had regressed."""
+    real = read("study_truth")["cases"]
+    counted = [s for s in read("study_search")["searches"] if real[s["case"]]]
+    return (
+        [s for s in counted if s["case"] != "nothing-regressed"],
+        [s for s in counted if s["case"] == "nothing-regressed"],
+    )
+
+
+GRADES = {"cleared": "missed", "undecided": "can't tell"}
+
+
+def study() -> str:
+    assert all(read("study_truth")["cases"].values()), "a plant did not work: say so in the table"
+    searches = read("study_search")["searches"]
+    drops, rows = _drops(), []
+    for case, text in PLANTED.items():
+        mine = [s for s in searches if s["case"] == case]
+        grades = Counter(GRADES.get(s["grade"], s["grade"]) for s in mine)
+        rows.append(
+            [
+                text,
+                *drops[case],
+                ", ".join(f"{n} {grade}" for grade, n in grades.most_common()),
+                f"{sum(s['trials'] for s in mine) / len(mine):.0f}",
+            ]
+        )
+    return table(["What was planted", "Drop alone", "Drop in company", "Answers", "Trials"], rows)
+
+
+def study_headline() -> str:
+    broken, fine = _searches()
+    grades = Counter(s["grade"] for s in broken)
+    assert set(grades) == {"right", "half", "cleared"}
+    assert all(s["grade"] == "right" for s in fine), "an accusation: say so"
+    return (
+        f"On a real agent, Claude Code with Claude Haiku 5.5, it searched {len(broken)} times for "
+        f"a planted regression. It named exactly what was planted in {grades['right']}, one of two "
+        f"culprits in {grades['half']}, and nothing in {grades['cleared']}, where a later run "
+        f"found no drop to explain. In {len(fine)} more, where nothing had regressed, it blamed "
+        "nothing. [The details](#a-real-agent)."
+    )
+
+
+def _search_cost() -> float:
+    searches = read("study_search")["searches"]
+    return float(sum(s["dollars"] for s in searches) / len(searches))
+
+
+def study_misses() -> str:
+    """What the follow-up says about the two cases that were not graded right."""
+    follow = read("study_followup")
+    assert [c for c, real in follow["cases"].items() if not real] == [
+        "asks-first",
+        "two-ways-to-stop",
+    ]
+    passed = {row["config"]: f"{row['passed']} of {row['trials']}" for row in follow["configs"]}
+    drop, pair = _measured("study_followup"), "two-ways-to-stop, bad without"
+    team = drop[f'{pair} setting "max_turns"']
+    turns = drop[f'{pair} prompt section "Working with the team"']
+    return (
+        "**By its plan, the study missed the second goal, and the fault may lie in the plan.** All "
+        "answers that weren't right involve the prompt section that makes the agent ask for "
+        "approval. I had measured its harm alone and assumed that it does the same harm among "
+        "other changes. That isn't so. Where it was the only culprit, the whole bad config passed "
+        f"{passed['asks-first, bad']} trials, and the good one {passed['good']}. There was no drop "
+        'to find, and Blamebox said "no regression". Where the turn limit was planted too, taking '
+        f"that limit out of the bad config leaves a drop of {interval(team)} points, which could "
+        f"be chance. Taking the approval section out leaves {interval(turns)}. Blamebox named only "
+        "the turn limit. I found this out after the results, so the grades stay as planned."
+    )
+
+
+def study_summary() -> str:
+    broken, fine = _searches()
+    named = [s for s in broken if s["grade"] in ("right", "half", "wrong")]
+    right = sum(s["grade"] == "right" for s in named)
+    accused = sum(s["grade"] == "accused" for s in fine)
+    confirmed = sum(s["headline"] == "It was" for s in named)
+    saved = [*broken, *fine]
+    parts = [read(name)["dollars"] for name in ("study_pilot", "study_truth", "study_followup")]
+    dollars = sum(parts) + sum(s["dollars"] for s in saved)
+    share = right / len(named)
+    return (
+        f"- **No accusation when nothing regressed:** {'met' if not accused else 'missed'}, "
+        f"{accused} in {len(fine)} searches.\n"
+        f"- **At least 90% of named culprits right:** {'met' if share >= 0.9 else 'missed'}, "
+        f"{right} of {len(named)}, or {percent(share)}. The check confirmed {confirmed} of "
+        f"them, the {sum(s['grade'] == 'half' for s in named)} half answers included.\n\n"
+        f"A search took {sum(s['trials'] for s in saved) / len(saved):.0f} trials and "
+        f"${_search_cost():.2f} on average, checking included. "
+        f"The whole study cost ${dollars:.2f}."
+    )
+
+
 def sources() -> str:
     rows = []
     for title, name in (
@@ -411,6 +550,10 @@ def sources() -> str:
         ("Wrong names that the check confirmed", "confirmed_wrong"),
         ("Container benchmark", "container"),
         ("The same without Docker, 200 seeds", "container_rehearsal"),
+        ("Real agent, pilot", "study_pilot"),
+        ("Real agent, each planted change alone", "study_truth"),
+        ("Real agent, the searches", "study_search"),
+        ("Real agent, the whole bad configs", "study_followup"),
     ):
         content = read(name)
         assert not content["uncommitted_changes"], f"{name} was made with uncommitted changes"
@@ -440,6 +583,10 @@ README: Blocks = {
     "nothing-regressed": nothing_regressed,
     "blatant": blatant,
     "containers": containers,
+    "study-headline": study_headline,
+    "study": study,
+    "study-summary": study_summary,
+    "study-misses": study_misses,
     "weak-spots": weak_spots,
     "three-changes": three_changes,
     "sources": sources,

@@ -1,0 +1,249 @@
+{
+ "command": "uv run python -m blamebox.study bench/study/study.toml search --out runs/study --max-dollars 29 --save bench/results/study_search.json",
+ "commit": "ef5e7d3a56c5c3a399a3712fe196e84dcd8d46fb",
+ "uncommitted_changes": false,
+ "plan_sha256": "961c6fa4e3b367ff6bf205a1ba6d68310eee0ef0991d1286c3874d1f57583918",
+ "machine": "macOS-27.2-arm64-arm-64bit",
+ "searches": [
+  {
+   "case": "old-money-section",
+   "seed": 1,
+   "grade": "right",
+   "answer": "It was the prompt section \"Money and dates\"",
+   "headline": "It was",
+   "confirmation": "confirmed",
+   "trials": 84,
+   "dollars": 0.22
+  },
+  {
+   "case": "old-exports-skill",
+   "seed": 1,
+   "grade": "right",
+   "answer": "It was the skill \"exports\"",
+   "headline": "It was",
+   "confirmation": "confirmed",
+   "trials": 140,
+   "dollars": 0.35
+  },
+  {
+   "case": "old-handbook-server",
+   "seed": 1,
+   "grade": "right",
+   "answer": "It was the MCP server \"handbook\"",
+   "headline": "It was",
+   "confirmation": "confirmed",
+   "trials": 84,
+   "dollars": 0.22
+  },
+  {
+   "case": "too-few-turns",
+   "seed": 1,
+   "grade": "right",
+   "answer": "It was the setting \"max_turns\"",
+   "headline": "It was",
+   "confirmation": "confirmed",
+   "trials": 88,
+   "dollars": 0.15
+  },
+  {
+   "case": "asks-first",
+   "seed": 1,
+   "grade": "cleared",
+   "answer": "No regression: if the bad config is worse at all, then by less than 10 points on average over the tasks, and by no more than 50 on any of them",
+   "headline": "It was",
+   "confirmation": null,
+   "trials": 48,
+   "dollars": 0.12
+  },
+  {
+   "case": "log-format-lost",
+   "seed": 1,
+   "grade": "right",
+   "answer": "It was the prompt section \"Logging\" and the skill \"logging\", together",
+   "headline": "It was",
+   "confirmation": "confirmed",
+   "trials": 148,
+   "dollars": 0.42
+  },
+  {
+   "case": "two-ways-to-stop",
+   "seed": 1,
+   "grade": "half",
+   "answer": "It was the setting \"max_turns\"",
+   "headline": "It was",
+   "confirmation": "confirmed",
+   "trials": 88,
+   "dollars": 0.17
+  },
+  {
+   "case": "nothing-regressed",
+   "seed": 1,
+   "grade": "right",
+   "answer": "No regression: if the bad config is worse at all, then by less than 10 points on average over the tasks, and by no more than 50 on any of them",
+   "headline": "It was",
+   "confirmation": null,
+   "trials": 48,
+   "dollars": 0.12
+  },
+  {
+   "case": "old-money-section",
+   "seed": 2,
+   "grade": "right",
+   "answer": "It was the prompt section \"Money and dates\"",
+   "headline": "It was",
+   "confirmation": "confirmed",
+   "trials": 84,
+   "dollars": 0.2
+  },
+  {
+   "case": "old-exports-skill",
+   "seed": 2,
+   "grade": "right",
+   "answer": "It was the skill \"exports\"",
+   "headline": "It was",
+   "confirmation": "confirmed",
+   "trials": 140,
+   "dollars": 0.34
+  },
+  {
+   "case": "old-handbook-server",
+   "seed": 2,
+   "grade": "right",
+   "answer": "It was the MCP server \"handbook\"",
+   "headline": "It was",
+   "confirmation": "confirmed",
+   "trials": 84,
+   "dollars": 0.22
+  },
+  {
+   "case": "too-few-turns",
+   "seed": 2,
+   "grade": "right",
+   "answer": "It was the setting \"max_turns\"",
+   "headline": "It was",
+   "confirmation": "confirmed",
+   "trials": 95,
+   "dollars": 0.17
+  },
+  {
+   "case": "asks-first",
+   "seed": 2,
+   "grade": "cleared",
+   "answer": "No regression: if the bad config is worse at all, then by less than 10 points on average over the tasks, and by no more than 50 on any of them",
+   "headline": "It was",
+   "confirmation": null,
+   "trials": 48,
+   "dollars": 0.12
+  },
+  {
+   "case": "log-format-lost",
+   "seed": 2,
+   "grade": "right",
+   "answer": "It was the prompt section \"Logging\" and the skill \"logging\", together",
+   "headline": "It was",
+   "confirmation": "confirmed",
+   "trials": 148,
+   "dollars": 0.45
+  },
+  {
+   "case": "two-ways-to-stop",
+   "seed": 2,
+   "grade": "half",
+   "answer": "It was the setting \"max_turns\"",
+   "headline": "It was",
+   "confirmation": "confirmed",
+   "trials": 88,
+   "dollars": 0.17
+  },
+  {
+   "case": "nothing-regressed",
+   "seed": 2,
+   "grade": "right",
+   "answer": "No regression: if the bad config is worse at all, then by less than 10 points on average over the tasks, and by no more than 50 on any of them",
+   "headline": "It was",
+   "confirmation": null,
+   "trials": 48,
+   "dollars": 0.12
+  },
+  {
+   "case": "old-money-section",
+   "seed": 3,
+   "grade": "right",
+   "answer": "It was the prompt section \"Money and dates\"",
+   "headline": "It was",
+   "confirmation": "confirmed",
+   "trials": 88,
+   "dollars": 0.22
+  },
+  {
+   "case": "old-exports-skill",
+   "seed": 3,
+   "grade": "right",
+   "answer": "It was the skill \"exports\"",
+   "headline": "It was",
+   "confirmation": "confirmed",
+   "trials": 140,
+   "dollars": 0.33
+  },
+  {
+   "case": "old-handbook-server",
+   "seed": 3,
+   "grade": "right",
+   "answer": "It was the MCP server \"handbook\"",
+   "headline": "It was",
+   "confirmation": "confirmed",
+   "trials": 84,
+   "dollars": 0.22
+  },
+  {
+   "case": "too-few-turns",
+   "seed": 3,
+   "grade": "right",
+   "answer": "It was the setting \"max_turns\"",
+   "headline": "It was",
+   "confirmation": "confirmed",
+   "trials": 92,
+   "dollars": 0.15
+  },
+  {
+   "case": "asks-first",
+   "seed": 3,
+   "grade": "cleared",
+   "answer": "No regression: if the bad config is worse at all, then by less than 10 points on average over the tasks, and by no more than 50 on any of them",
+   "headline": "It was",
+   "confirmation": null,
+   "trials": 48,
+   "dollars": 0.12
+  },
+  {
+   "case": "log-format-lost",
+   "seed": 3,
+   "grade": "right",
+   "answer": "It was the prompt section \"Logging\" and the skill \"logging\", together",
+   "headline": "It was",
+   "confirmation": "confirmed",
+   "trials": 148,
+   "dollars": 0.43
+  },
+  {
+   "case": "two-ways-to-stop",
+   "seed": 3,
+   "grade": "half",
+   "answer": "It was the setting \"max_turns\"",
+   "headline": "It was",
+   "confirmation": "confirmed",
+   "trials": 92,
+   "dollars": 0.17
+  },
+  {
+   "case": "nothing-regressed",
+   "seed": 3,
+   "grade": "right",
+   "answer": "No regression: if the bad config is worse at all, then by less than 10 points on average over the tasks, and by no more than 50 on any of them",
+   "headline": "It was",
+   "confirmation": null,
+   "trials": 48,
+   "dollars": 0.13
+  }
+ ]
+}

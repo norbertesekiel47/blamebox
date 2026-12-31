@@ -1,0 +1,121 @@
+{
+ "command": "uv run python -m blamebox.study bench/study/followup.toml followup --out runs/study --max-dollars 29 --save bench/results/study_followup.json",
+ "commit": "5353eec1433219adad04457452b67d4d9c8a5ff7",
+ "uncommitted_changes": false,
+ "plan_sha256": "38aa266e2a46fe28a017c45acdda24d2e77f71a4ddaa8aaa474a67f32c08cb12",
+ "machine": "macOS-27.2-arm64-arm-64bit",
+ "configs": [
+  {
+   "config": "good",
+   "passed": 59,
+   "trials": 60,
+   "drop": [
+    0.0,
+    -0.07318194824285461,
+    0.07318194824285461
+   ]
+  },
+  {
+   "config": "old-money-section, bad",
+   "passed": 20,
+   "trials": 60,
+   "drop": [
+    0.6499999999999999,
+    0.5048514338241505,
+    0.756924418752481
+   ]
+  },
+  {
+   "config": "old-exports-skill, bad",
+   "passed": 39,
+   "trials": 60,
+   "drop": [
+    0.33333333333333326,
+    0.20332905936621,
+    0.46044957023747846
+   ]
+  },
+  {
+   "config": "old-handbook-server, bad",
+   "passed": 20,
+   "trials": 60,
+   "drop": [
+    0.6499999999999999,
+    0.5048514338241505,
+    0.756924418752481
+   ]
+  },
+  {
+   "config": "too-few-turns, bad",
+   "passed": 14,
+   "trials": 60,
+   "drop": [
+    0.75,
+    0.6092324304835129,
+    0.839989525791637
+   ]
+  },
+  {
+   "config": "asks-first, bad",
+   "passed": 59,
+   "trials": 60,
+   "drop": [
+    0.0,
+    -0.07318194824285461,
+    0.07318194824285461
+   ]
+  },
+  {
+   "config": "log-format-lost, bad",
+   "passed": 35,
+   "trials": 60,
+   "drop": [
+    0.3999999999999999,
+    0.26351212105301697,
+    0.5267968296623282
+   ]
+  },
+  {
+   "config": "two-ways-to-stop, bad",
+   "passed": 11,
+   "trials": 60,
+   "drop": [
+    0.7999999999999999,
+    0.6636478312720457,
+    0.8789562798655183
+   ]
+  },
+  {
+   "config": "two-ways-to-stop, bad without setting \"max_turns\"",
+   "passed": 55,
+   "trials": 60,
+   "drop": [
+    0.06666666666666665,
+    -0.019335983566332107,
+    0.16498454437738966
+   ]
+  },
+  {
+   "config": "two-ways-to-stop, bad without prompt section \"Working with the team\"",
+   "passed": 13,
+   "trials": 60,
+   "drop": [
+    0.7666666666666666,
+    0.6271830338849044,
+    0.853197274982383
+   ]
+  }
+ ],
+ "cases": {
+  "old-money-section": true,
+  "old-exports-skill": true,
+  "old-handbook-server": true,
+  "too-few-turns": true,
+  "asks-first": false,
+  "log-format-lost": true,
+  "two-ways-to-stop": false
+ },
+ "crashed": 0,
+ "dollars": 1.47,
+ "repeats": 5
+}

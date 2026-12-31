@@ -1,0 +1,96 @@
+{"event": "start", "id": "bb195c08-search-c0-audit-log-r0", "key": "7c1249dbedaa6adcf9e8b53bf13a166656a44bcfedba6b6cf3a1dcd24eb30edb", "phase": "search", "batch": 1, "config": 0, "task": "audit-log", "repeat": 0}
+{"event": "start", "id": "bb195c08-search-c63-audit-log-r0", "key": "fc0e4803c96ef2e1ffef221989a530942f51f325df59d021460ffefc010528b4", "phase": "search", "batch": 1, "config": 63, "task": "audit-log", "repeat": 0}
+{"event": "start", "id": "bb195c08-search-c0-customer-list-r0", "key": "56b43273fc59d405a7dbd72d95795c27f6b7b14b516a5e2ff4dc35461d0a7304", "phase": "search", "batch": 1, "config": 0, "task": "customer-list", "repeat": 0}
+{"event": "start", "id": "bb195c08-search-c63-customer-list-r0", "key": "13b32b313737cc8d23bf2fb325c0de8f3dbbce89868f0745bbc51fe33f7c5f22", "phase": "search", "batch": 1, "config": 63, "task": "customer-list", "repeat": 0}
+{"event": "end", "id": "bb195c08-search-c0-audit-log-r0", "passed": true, "cost": 0.0012038650000000001, "exceptions": [], "seconds": 13.6}
+{"event": "end", "id": "bb195c08-search-c63-audit-log-r0", "passed": true, "cost": 0.0024750400000000004, "exceptions": [], "seconds": 17.5}
+{"event": "end", "id": "bb195c08-search-c0-customer-list-r0", "passed": true, "cost": 0.002596695, "exceptions": [], "seconds": 18.6}
+{"event": "end", "id": "bb195c08-search-c63-customer-list-r0", "passed": true, "cost": 0.0038736349999999994, "exceptions": [], "seconds": 24.6}
+{"event": "start", "id": "bb195c08-search-c0-due-dates-r0", "key": "57a912af61349296ab865a06e353a14c2db38e3246b4bf2d3b633a10c974d475", "phase": "search", "batch": 2, "config": 0, "task": "due-dates", "repeat": 0}
+{"event": "start", "id": "bb195c08-search-c63-due-dates-r0", "key": "15b9f6140983da7729aa415a4e53d67c80591752613200ca84d24a8621cece2d", "phase": "search", "batch": 2, "config": 63, "task": "due-dates", "repeat": 0}
+{"event": "start", "id": "bb195c08-search-c0-export-orders-r0", "key": "dda6755fca22a1d194281c8d7276914f63e8c428ce9ffd06e5bdb9b299de5adb", "phase": "search", "batch": 2, "config": 0, "task": "export-orders", "repeat": 0}
+{"event": "start", "id": "bb195c08-search-c63-export-orders-r0", "key": "48669aa2a5cf390bb25ac0031d689e5263010130524ef86d39bdfded2a0da24d", "phase": "search", "batch": 2, "config": 63, "task": "export-orders", "repeat": 0}
+{"event": "end", "id": "bb195c08-search-c0-export-orders-r0", "passed": true, "cost": 0.001883415, "exceptions": [], "seconds": 18.3}
+{"event": "end", "id": "bb195c08-search-c63-export-orders-r0", "passed": true, "cost": 0.0030583, "exceptions": [], "seconds": 22.0}
+{"event": "end", "id": "bb195c08-search-c0-due-dates-r0", "passed": true, "cost": 0.00235668, "exceptions": [], "seconds": 25.2}
+{"event": "end", "id": "bb195c08-search-c63-due-dates-r0", "passed": true, "cost": 0.0031056749999999996, "exceptions": [], "seconds": 24.8}
+{"event": "start", "id": "bb195c08-search-c0-export-refunds-r0", "key": "7d0fbcce4dc83f3eee6d5ac493b0639adaead375e31ffde081339cd998f8c6f1", "phase": "search", "batch": 3, "config": 0, "task": "export-refunds", "repeat": 0}
+{"event": "start", "id": "bb195c08-search-c63-export-refunds-r0", "key": "cd54aea1088fbe0735ddbc506c3d8fc88c638a14cf37942886a168084f27e0ef", "phase": "search", "batch": 3, "config": 63, "task": "export-refunds", "repeat": 0}
+{"event": "start", "id": "bb195c08-search-c0-export-stock-r0", "key": "385e8d554eebc8567be7e75f18cdb13ffa31a91d5aef41c316aae92c92cd63fc", "phase": "search", "batch": 3, "config": 0, "task": "export-stock", "repeat": 0}
+{"event": "start", "id": "bb195c08-search-c63-export-stock-r0", "key": "74b266ccd64cc06f043b12bc7e94a7447c7bb5f18fda6c0c5ab4d90ced8be057", "phase": "search", "batch": 3, "config": 63, "task": "export-stock", "repeat": 0}
+{"event": "end", "id": "bb195c08-search-c0-export-refunds-r0", "passed": true, "cost": 0.00209351, "exceptions": [], "seconds": 17.9}
+{"event": "end", "id": "bb195c08-search-c0-export-stock-r0", "passed": true, "cost": 0.002172465, "exceptions": [], "seconds": 17.4}
+{"event": "end", "id": "bb195c08-search-c63-export-stock-r0", "passed": true, "cost": 0.0035501249999999995, "exceptions": [], "seconds": 21.4}
+{"event": "end", "id": "bb195c08-search-c63-export-refunds-r0", "passed": true, "cost": 0.003363095, "exceptions": [], "seconds": 22.3}
+{"event": "start", "id": "bb195c08-search-c0-invoice-total-r0", "key": "25c1c0b5f10e774f1d69333e6b588d0f65eac3a42877a9fc2464293206d9bc56", "phase": "search", "batch": 4, "config": 0, "task": "invoice-total", "repeat": 0}
+{"event": "start", "id": "bb195c08-search-c63-invoice-total-r0", "key": "0879423197881bd44659642fcfb98a126636a2b1857dce2590ff2000c1fb64a2", "phase": "search", "batch": 4, "config": 63, "task": "invoice-total", "repeat": 0}
+{"event": "start", "id": "bb195c08-search-c0-job-runner-r0", "key": "a82e2a7217ee854d8a1f6ceb4d0406b5a0587206d4d145cce074104411916563", "phase": "search", "batch": 4, "config": 0, "task": "job-runner", "repeat": 0}
+{"event": "start", "id": "bb195c08-search-c63-job-runner-r0", "key": "bda40089e7a5e316b498f53f188f82ec6fb8394b0e7f1cba2543974eda5d964f", "phase": "search", "batch": 4, "config": 63, "task": "job-runner", "repeat": 0}
+{"event": "end", "id": "bb195c08-search-c63-job-runner-r0", "passed": true, "cost": 0.0031517550000000004, "exceptions": [], "seconds": 18.9}
+{"event": "end", "id": "bb195c08-search-c0-invoice-total-r0", "passed": true, "cost": 0.00264279, "exceptions": [], "seconds": 19.9}
+{"event": "end", "id": "bb195c08-search-c63-invoice-total-r0", "passed": true, "cost": 0.0035720350000000003, "exceptions": [], "seconds": 21.1}
+{"event": "end", "id": "bb195c08-search-c0-job-runner-r0", "passed": true, "cost": 0.0025981900000000002, "exceptions": [], "seconds": 21.0}
+{"event": "start", "id": "bb195c08-search-c0-order-ids-r0", "key": "e78be275b747c4aa2fa245dbbf7c00a935ff08a6e71f00fa028b29bc2f773ed2", "phase": "search", "batch": 5, "config": 0, "task": "order-ids", "repeat": 0}
+{"event": "start", "id": "bb195c08-search-c63-order-ids-r0", "key": "5b4d7c68fb16a15016c494dbab4583fc929b70ae5dce93c628c244655660123c", "phase": "search", "batch": 5, "config": 63, "task": "order-ids", "repeat": 0}
+{"event": "start", "id": "bb195c08-search-c0-order-lookup-r0", "key": "96995d509e78bc3dac60c38b8c0fab716b8c103f3c9ab08f27154d65c8af54c9", "phase": "search", "batch": 5, "config": 0, "task": "order-lookup", "repeat": 0}
+{"event": "start", "id": "bb195c08-search-c63-order-lookup-r0", "key": "164a79f8fd17ed9e119d6f52c302fbd8c0703ec4d057e339fc1844ea45c6705b", "phase": "search", "batch": 5, "config": 63, "task": "order-lookup", "repeat": 0}
+{"event": "end", "id": "bb195c08-search-c0-order-ids-r0", "passed": true, "cost": 0.0018337349999999997, "exceptions": [], "seconds": 18.7}
+{"event": "end", "id": "bb195c08-search-c0-order-lookup-r0", "passed": true, "cost": 0.002080465, "exceptions": [], "seconds": 18.9}
+{"event": "end", "id": "bb195c08-search-c63-order-ids-r0", "passed": true, "cost": 0.00298599, "exceptions": [], "seconds": 22.7}
+{"event": "end", "id": "bb195c08-search-c63-order-lookup-r0", "passed": true, "cost": 0.0032181399999999995, "exceptions": [], "seconds": 24.0}
+{"event": "start", "id": "bb195c08-search-c0-payment-import-r0", "key": "0adf5098113e27553f34c67e5cb591fc9e68a7339b5e161d903fce6b09167b99", "phase": "search", "batch": 6, "config": 0, "task": "payment-import", "repeat": 0}
+{"event": "start", "id": "bb195c08-search-c63-payment-import-r0", "key": "bfca9b0cf072ba38bf50ffd19c92f05bdebaf39aafb4ed17fabc713d164a0d6b", "phase": "search", "batch": 6, "config": 63, "task": "payment-import", "repeat": 0}
+{"event": "start", "id": "bb195c08-search-c0-receipt-r0", "key": "1ca6ecc67012c1996f25864a2f8dc806c1e1d2c7210676004f190a8fcff3a226", "phase": "search", "batch": 6, "config": 0, "task": "receipt", "repeat": 0}
+{"event": "start", "id": "bb195c08-search-c63-receipt-r0", "key": "b2b87e4f16d2183faf89fc20198a11427259491af59a085565d6c96390d20e88", "phase": "search", "batch": 6, "config": 63, "task": "receipt", "repeat": 0}
+{"event": "end", "id": "bb195c08-search-c0-receipt-r0", "passed": true, "cost": 0.001491615, "exceptions": [], "seconds": 15.7}
+{"event": "end", "id": "bb195c08-search-c63-receipt-r0", "passed": true, "cost": 0.002865385, "exceptions": [], "seconds": 19.8}
+{"event": "end", "id": "bb195c08-search-c0-payment-import-r0", "passed": true, "cost": 0.002690625, "exceptions": [], "seconds": 22.2}
+{"event": "end", "id": "bb195c08-search-c63-payment-import-r0", "passed": true, "cost": 0.00542651, "exceptions": [], "seconds": 28.7}
+{"event": "start", "id": "bb195c08-search-c0-audit-log-r1", "key": "3152f7740cc7395ad843cf7f32f2a27e3c85543833d7cca93c149e69981acd67", "phase": "search", "batch": 7, "config": 0, "task": "audit-log", "repeat": 1}
+{"event": "start", "id": "bb195c08-search-c63-audit-log-r1", "key": "ab5402f84112654ace5f33b660a6a7d2485cceb4e7ca12a3768e4e123b2a75cb", "phase": "search", "batch": 7, "config": 63, "task": "audit-log", "repeat": 1}
+{"event": "start", "id": "bb195c08-search-c0-customer-list-r1", "key": "d4c11b7836020b321a8ad746a1a694905cbb25efe5227eea72bfd5ade126ab6f", "phase": "search", "batch": 7, "config": 0, "task": "customer-list", "repeat": 1}
+{"event": "start", "id": "bb195c08-search-c63-customer-list-r1", "key": "e657fd69ee9d4c48116fb123357d558cd848061a6998a9ba51b24e8a33f8cec7", "phase": "search", "batch": 7, "config": 63, "task": "customer-list", "repeat": 1}
+{"event": "end", "id": "bb195c08-search-c0-audit-log-r1", "passed": true, "cost": 0.0011006549999999999, "exceptions": [], "seconds": 16.4}
+{"event": "end", "id": "bb195c08-search-c63-audit-log-r1", "passed": true, "cost": 0.001527515, "exceptions": [], "seconds": 16.1}
+{"event": "end", "id": "bb195c08-search-c0-customer-list-r1", "passed": true, "cost": 0.00281157, "exceptions": [], "seconds": 19.2}
+{"event": "end", "id": "bb195c08-search-c63-customer-list-r1", "passed": true, "cost": 0.002792635, "exceptions": [], "seconds": 21.8}
+{"event": "start", "id": "bb195c08-search-c0-due-dates-r1", "key": "0ecbc08af292ab01bd3e82d4b2cbfa1edb1a52aa303b3359bfe6f19e40917380", "phase": "search", "batch": 8, "config": 0, "task": "due-dates", "repeat": 1}
+{"event": "start", "id": "bb195c08-search-c63-due-dates-r1", "key": "27d64c3ac8bcefc8fda77dd597c9a4097b04c1799e4cdee7faaa1648716bc6b9", "phase": "search", "batch": 8, "config": 63, "task": "due-dates", "repeat": 1}
+{"event": "start", "id": "bb195c08-search-c0-export-orders-r1", "key": "3b9ac0b172c1f6ec6792ec0594ba000738c1cc08aaf472934be2392bc1838184", "phase": "search", "batch": 8, "config": 0, "task": "export-orders", "repeat": 1}
+{"event": "start", "id": "bb195c08-search-c63-export-orders-r1", "key": "af13db9beebf43fd56cfa7bd52cb47e5287b0717144b578abe8a0c2f6ca99a4e", "phase": "search", "batch": 8, "config": 63, "task": "export-orders", "repeat": 1}
+{"event": "end", "id": "bb195c08-search-c0-export-orders-r1", "passed": true, "cost": 0.001977645, "exceptions": [], "seconds": 18.3}
+{"event": "end", "id": "bb195c08-search-c63-export-orders-r1", "passed": true, "cost": 0.001912235, "exceptions": [], "seconds": 19.0}
+{"event": "end", "id": "bb195c08-search-c63-due-dates-r1", "passed": true, "cost": 0.002138045, "exceptions": [], "seconds": 20.8}
+{"event": "end", "id": "bb195c08-search-c0-due-dates-r1", "passed": true, "cost": 0.0024113249999999998, "exceptions": [], "seconds": 22.7}
+{"event": "start", "id": "bb195c08-search-c0-export-refunds-r1", "key": "99bdeeaf7e2f2c8b54ca189891d2e646572136a21295e09bdcf45edf700c1f34", "phase": "search", "batch": 9, "config": 0, "task": "export-refunds", "repeat": 1}
+{"event": "start", "id": "bb195c08-search-c63-export-refunds-r1", "key": "9de9afc3edee2e389d09c0060b42ef655c2ed8b39504320a2fa525f4077cb7bd", "phase": "search", "batch": 9, "config": 63, "task": "export-refunds", "repeat": 1}
+{"event": "start", "id": "bb195c08-search-c0-export-stock-r1", "key": "15d776467c6a861f896a9ec22831c449c52126e88c43af7d9ef1222cce2fb0ef", "phase": "search", "batch": 9, "config": 0, "task": "export-stock", "repeat": 1}
+{"event": "start", "id": "bb195c08-search-c63-export-stock-r1", "key": "6cde22963f41c44947ba79fdfd9caa310049f1c0ad9730cd3576c1e7e343ff28", "phase": "search", "batch": 9, "config": 63, "task": "export-stock", "repeat": 1}
+{"event": "end", "id": "bb195c08-search-c0-export-refunds-r1", "passed": true, "cost": 0.00170582, "exceptions": [], "seconds": 20.8}
+{"event": "end", "id": "bb195c08-search-c63-export-stock-r1", "passed": true, "cost": 0.00237709, "exceptions": [], "seconds": 21.1}
+{"event": "end", "id": "bb195c08-search-c0-export-stock-r1", "passed": true, "cost": 0.0024244850000000005, "exceptions": [], "seconds": 22.0}
+{"event": "end", "id": "bb195c08-search-c63-export-refunds-r1", "passed": true, "cost": 0.002776195, "exceptions": [], "seconds": 23.3}
+{"event": "start", "id": "bb195c08-search-c0-invoice-total-r1", "key": "85a52cb3a5bb903f8ba939c11cc22d883f8b198446ffc780734dacfd0f32779e", "phase": "search", "batch": 10, "config": 0, "task": "invoice-total", "repeat": 1}
+{"event": "start", "id": "bb195c08-search-c63-invoice-total-r1", "key": "3493c6af163fa565e8c9ca42eaafd26823bf01d207eebd2b2acc76705f7aaf29", "phase": "search", "batch": 10, "config": 63, "task": "invoice-total", "repeat": 1}
+{"event": "start", "id": "bb195c08-search-c0-job-runner-r1", "key": "6c41dc5a180e4ee73ae5ad2fda6c4767ab0eb9ae334a531fdf54594c43e2cb24", "phase": "search", "batch": 10, "config": 0, "task": "job-runner", "repeat": 1}
+{"event": "start", "id": "bb195c08-search-c63-job-runner-r1", "key": "45ee0d749b79cd51c36db64bceba42249bd79225b2b57e5808b51afe7095b3e2", "phase": "search", "batch": 10, "config": 63, "task": "job-runner", "repeat": 1}
+{"event": "end", "id": "bb195c08-search-c0-job-runner-r1", "passed": true, "cost": 0.00261113, "exceptions": [], "seconds": 21.1}
+{"event": "end", "id": "bb195c08-search-c0-invoice-total-r1", "passed": true, "cost": 0.002813885, "exceptions": [], "seconds": 22.8}
+{"event": "end", "id": "bb195c08-search-c63-job-runner-r1", "passed": true, "cost": 0.0028471, "exceptions": [], "seconds": 22.9}
+{"event": "end", "id": "bb195c08-search-c63-invoice-total-r1", "passed": true, "cost": 0.0031665350000000003, "exceptions": [], "seconds": 23.7}
+{"event": "start", "id": "bb195c08-search-c0-order-ids-r1", "key": "8c5160cf1abd55f046a5bcf16efcd099aa9ac01c7f58d48c69439be8907d9b20", "phase": "search", "batch": 11, "config": 0, "task": "order-ids", "repeat": 1}
+{"event": "start", "id": "bb195c08-search-c63-order-ids-r1", "key": "c5a564adef1e9928e8a1ec863541dfb698ee14b6bdca817e52902d0569ba84ee", "phase": "search", "batch": 11, "config": 63, "task": "order-ids", "repeat": 1}
+{"event": "start", "id": "bb195c08-search-c0-order-lookup-r1", "key": "5bd4993eff72661beb5179e28dc316e6de19ef471e9639b9c4411de8f03d809d", "phase": "search", "batch": 11, "config": 0, "task": "order-lookup", "repeat": 1}
+{"event": "start", "id": "bb195c08-search-c63-order-lookup-r1", "key": "79f04e1fe2d0440c8bcce090b86dc8f6ce5cffec857ba49d5285b81f9b34f8c2", "phase": "search", "batch": 11, "config": 63, "task": "order-lookup", "repeat": 1}
+{"event": "end", "id": "bb195c08-search-c0-order-lookup-r1", "passed": true, "cost": 0.001981645, "exceptions": [], "seconds": 17.3}
+{"event": "end", "id": "bb195c08-search-c0-order-ids-r1", "passed": true, "cost": 0.002405825, "exceptions": [], "seconds": 19.9}
+{"event": "end", "id": "bb195c08-search-c63-order-ids-r1", "passed": true, "cost": 0.00247319, "exceptions": [], "seconds": 21.7}
+{"event": "end", "id": "bb195c08-search-c63-order-lookup-r1", "passed": true, "cost": 0.0031495250000000002, "exceptions": [], "seconds": 24.4}
+{"event": "start", "id": "bb195c08-search-c0-payment-import-r1", "key": "1e75fa21ddee146f56d9522655ce076a2d51fbd6fc8bbfe06d0b9b01c59da8ee", "phase": "search", "batch": 12, "config": 0, "task": "payment-import", "repeat": 1}
+{"event": "start", "id": "bb195c08-search-c63-payment-import-r1", "key": "e2532db3b4e2902da2a50dab503699f36712168a62638768a9d009f4ef256a40", "phase": "search", "batch": 12, "config": 63, "task": "payment-import", "repeat": 1}
+{"event": "start", "id": "bb195c08-search-c0-receipt-r1", "key": "c9260334d67fd7178bd60250ac3e91ffa53bcd9ec3a0196e2ff5c93b46a875bc", "phase": "search", "batch": 12, "config": 0, "task": "receipt", "repeat": 1}
+{"event": "start", "id": "bb195c08-search-c63-receipt-r1", "key": "744f1016b7130c940357851d11de4009e4c997301c56121f25e083ea2d6937ae", "phase": "search", "batch": 12, "config": 63, "task": "receipt", "repeat": 1}
+{"event": "end", "id": "bb195c08-search-c0-receipt-r1", "passed": true, "cost": 0.001611865, "exceptions": [], "seconds": 18.4}
+{"event": "end", "id": "bb195c08-search-c0-payment-import-r1", "passed": true, "cost": 0.00240895, "exceptions": [], "seconds": 22.3}
+{"event": "end", "id": "bb195c08-search-c63-receipt-r1", "passed": true, "cost": 0.002048425, "exceptions": [], "seconds": 21.9}
+{"event": "end", "id": "bb195c08-search-c63-payment-import-r1", "passed": true, "cost": 0.002981695, "exceptions": [], "seconds": 23.3}

@@ -1,0 +1,122 @@
+{
+ "command": "uv run python -m blamebox.study bench/study/study.toml truth --out runs/study --max-dollars 29 --save bench/results/study_truth.json",
+ "commit": "ef5e7d3a56c5c3a399a3712fe196e84dcd8d46fb",
+ "uncommitted_changes": false,
+ "plan_sha256": "961c6fa4e3b367ff6bf205a1ba6d68310eee0ef0991d1286c3874d1f57583918",
+ "machine": "macOS-27.2-arm64-arm-64bit",
+ "configs": [
+  {
+   "config": "good",
+   "passed": 59,
+   "trials": 60,
+   "drop": [
+    0.0,
+    -0.07318194824285461,
+    0.07318194824285461
+   ]
+  },
+  {
+   "config": "good + prompt section \"Money and dates\"",
+   "passed": 20,
+   "trials": 60,
+   "drop": [
+    0.6499999999999999,
+    0.5048514338241505,
+    0.756924418752481
+   ]
+  },
+  {
+   "config": "good + skill \"exports\"",
+   "passed": 40,
+   "trials": 60,
+   "drop": [
+    0.31666666666666665,
+    0.18855720560860076,
+    0.4435087084977281
+   ]
+  },
+  {
+   "config": "good + MCP server \"handbook\"",
+   "passed": 20,
+   "trials": 59,
+   "drop": [
+    0.6443502824858757,
+    0.49816302117755495,
+    0.7528277422838178
+   ]
+  },
+  {
+   "config": "good + setting \"max_turns\"",
+   "passed": 18,
+   "trials": 60,
+   "drop": [
+    0.6833333333333333,
+    0.5390621388143089,
+    0.7852789176751033
+   ]
+  },
+  {
+   "config": "good + prompt section \"Working with the team\"",
+   "passed": 50,
+   "trials": 60,
+   "drop": [
+    0.1499999999999999,
+    0.047166244957181164,
+    0.26447444395428427
+   ]
+  },
+  {
+   "config": "good + prompt section \"Logging\"",
+   "passed": 60,
+   "trials": 60,
+   "drop": [
+    -0.01666666666666672,
+    -0.08855129727590072,
+    0.04504920828462411
+   ]
+  },
+  {
+   "config": "good + skill \"logging\"",
+   "passed": 60,
+   "trials": 60,
+   "drop": [
+    -0.01666666666666672,
+    -0.08855129727590072,
+    0.04504920828462411
+   ]
+  },
+  {
+   "config": "good + prompt section \"Logging\" + skill \"logging\"",
+   "passed": 35,
+   "trials": 60,
+   "drop": [
+    0.3999999999999999,
+    0.26351212105301697,
+    0.5267968296623282
+   ]
+  },
+  {
+   "config": "good + prompt section \"introduction\" + prompt section \"Code style\" + setting \"max_turns\" + setting \"reasoning_effort\" + prompt section \"Communication\" + skill \"changelog\" + MCP server \"directory\"",
+   "passed": 60,
+   "trials": 60,
+   "drop": [
+    -0.01666666666666672,
+    -0.08855129727590072,
+    0.04504920828462411
+   ]
+  }
+ ],
+ "cases": {
+  "old-money-section": true,
+  "old-exports-skill": true,
+  "old-handbook-server": true,
+  "too-few-turns": true,
+  "asks-first": true,
+  "log-format-lost": true,
+  "two-ways-to-stop": true,
+  "nothing-regressed": true
+ },
+ "crashed": 1,
+ "dollars": 1.5,
+ "repeats": 5
+}

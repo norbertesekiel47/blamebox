@@ -216,6 +216,11 @@ tasks and hurts on the other half breaks that. It can be blamed for the tasks it
 because the average did not move. In a reviewer's test with 100 such worlds, it was blamed in 51 and
 cleared in 36.
 
+**It explains the drop between your two configs, and nothing else.** A change can do harm alone and none
+next to the others. In the real-agent study, a prompt section that asks for approval cost 15 points when
+it was the only change. Among five harmless changes the drop was gone, and Blamebox said that nothing
+had got worse. That is true of the bad config, and no help if you later take over that section alone.
+
 **It needs tasks that the good config can pass.** If good fails everywhere, there is nothing to lose.
 Four tasks is about the least that works. More tasks with fewer repeats beats the reverse.
 

@@ -8,6 +8,10 @@ Give Blamebox the config that worked and the one that doesn't. It splits the dif
 In 8,600 simulated cases with a known answer, Blamebox was right in **95%** and wrong in **1.8%**, with 148 trials on average. In the rest it said that it can't tell. The best of seven simpler methods (leave one out, our scoring), set to be as careful, was right in 79% and wrong in 4.2%, with 489 trials.
 <!-- /headline -->
 
+<!-- study-headline -->
+On a real agent, Claude Code with Claude Haiku 5.5, it searched 21 times for a planted regression. It named exactly what was planted in 15, one of two culprits in 3, and nothing in 3, where a later run found no drop to explain. In 3 more, where nothing had regressed, it blamed nothing. [The details](#a-real-agent).
+<!-- /study-headline -->
+
 ![The report of a run: the verdict, how the probabilities moved with every batch of trials, and the six changes ranked by their chance to be involved](docs/report.png)
 
 Built on [Harbor](https://github.com/harbor-framework/harbor), which runs the agent and grades it in a container.
@@ -27,7 +31,7 @@ uv run blamebox run bench/container/good.yaml bench/container/bad.yaml --tasks b
 
 ## Use it on your agent
 
-So far only the scripted agent of the demo has been run. The study on a real one [comes next](#a-real-agent). The configs go through Harbor, which knows Claude Code and many other agents.
+The configs go through Harbor, which knows Claude Code and many other agents. Blamebox has been run on Claude Code, in [the study below](#a-real-agent), and on the scripted agent of the demo. Others are untested.
 
 Write both configs as YAML:
 
@@ -59,7 +63,7 @@ Your model key isn't in the file. Harbor takes it from your environment, for exa
 The tasks are a folder of [Harbor tasks](https://github.com/harbor-framework/harbor) that the good config can mostly pass: an instruction, a `Dockerfile` and a test script each. [`bench/tasks/slugs`](bench/tasks/slugs) is a small one. Put everything that the tests need in the image, because a download during grading can time out and look like a failure. Four tasks are about the least that works, and more tasks beat more repeats.
 
 <!-- cost -->
-A run costs what its trials cost. In the simulations below, a search took 148 trials on average, and checking a right answer took 165 more. `plan` shows the most that your limits allow.
+A run costs what its trials cost. In the simulations below, a search took 148 trials on average, and checking a right answer took 165 more. `plan` shows the most that your limits allow. In the study on a real agent, with a cheap model and small tasks, both together cost $0.22 on average.
 <!-- /cost -->
 
 - **Limits are checked before every trial**, and trials still running count too. The number of trials is never passed. The dollars can be, by as much as the running trials cost above the estimate, because the price is known only afterwards.
@@ -173,7 +177,39 @@ The same comparison through Docker. The agent is a script with a planted weaknes
 
 ### A real agent
 
-Not run yet. The plan is in [`bench/study/study.toml`](bench/study/study.toml): eight planted regressions on Claude Code, each measured in a larger run of its own before it counts.
+Claude Code 2.1.358 with Claude Haiku 5.5, on 12 small tasks that need a team's house rules. The tasks don't state the rules. The config does, in the prompt, a skill or an MCP server. Seven cases hide one or two harmful changes among four or five harmless ones. In the eighth, nothing is broken.
+
+Every planted change was first measured alone, in a run of its own with 60 trials per config, and only counts if that run shows the drop. Then Blamebox searched three times per case, with new trials and the default limits of `blamebox run`. [The plan](bench/study/study.toml) was committed before both, after a pilot of 120 trials.
+
+<!-- study -->
+| What was planted | Drop alone | Drop in company | Answers | Trials |
+| --- | --: | --: | --: | --: |
+| An outdated prompt section on amounts and dates | 65 [50, 76] | 65 [50, 76] | 3 right | 85 |
+| An outdated skill for CSV exports | 32 [19, 44] | 33 [20, 46] | 3 right | 140 |
+| An MCP server with an outdated handbook | 64 [50, 75] | 65 [50, 76] | 3 right | 84 |
+| A limit of 2 turns | 68 [54, 79] | 75 [61, 84] | 3 right | 92 |
+| A prompt section that makes it ask for approval | 15 [5, 26] | 0 [-7, 7] | 3 missed | 48 |
+| The log format gone from the prompt and from a skill, where one is enough | 40 [26, 53] | 40 [26, 53] | 3 right | 148 |
+| The turn limit and the approval section, each enough to do harm | 68 [54, 79] and 15 [5, 26] | 80 [66, 88] | 3 half | 89 |
+| Nothing, only seven changes that should not matter |  | -2 [-9, 5] | 3 right | 48 |
+<!-- /study -->
+
+Drops are in points of the pass rate, with a 95% interval. "Alone" is the good config plus the planted change. "In company" is the whole bad config, with the harmless changes too. Except for its last row, that column comes from [a follow-up](bench/study/followup.toml) that I added after seeing the first answers. It changes no grade.
+
+The same two goals as above:
+
+<!-- study-summary -->
+- **No accusation when nothing regressed:** met, 0 in 3 searches.
+- **At least 90% of named culprits right:** missed, 15 of 18, or 83%. The check confirmed 18 of them, the 3 half answers included.
+
+A search took 92 trials and $0.22 on average, checking included. The whole study cost $8.60.
+<!-- /study-summary -->
+
+<!-- study-misses -->
+**By its plan, the study missed the second goal, and the fault may lie in the plan.** All answers that weren't right involve the prompt section that makes the agent ask for approval. I had measured its harm alone and assumed that it does the same harm among other changes. That isn't so. Where it was the only culprit, the whole bad config passed 59 of 60 trials, and the good one 59 of 60. There was no drop to find, and Blamebox said "no regression". Where the turn limit was planted too, taking that limit out of the bad config leaves a drop of 7 [-2, 16] points, which could be chance. Taking the approval section out leaves 77 [63, 85]. Blamebox named only the turn limit. I found this out after the results, so the grades stay as planned.
+<!-- /study-misses -->
+
+Eight cases on one agent, one cheap model and small tasks are few. The three searches of a case use the same configs, so they aren't independent evidence either. The study shows that the search works on a real agent, not how often.
 
 ## Where a simpler method wins
 
@@ -233,9 +269,13 @@ The plan files were committed before the runs they describe. A test checks that 
 | [Wrong names that the check confirmed](bench/results/confirmed_wrong.json) | `uv run python bench/confirmed_wrong.py` | `0152b56` |
 | [Container benchmark](bench/results/container.json) | `uv run python -m blamebox.containerbench bench/container.toml --out runs/container --save bench/results/container.json` | `f6bfba6` |
 | [The same without Docker, 200 seeds](bench/results/container_rehearsal.json) | `uv run python -m blamebox.containerbench bench/container.toml --rehearse 200 --save bench/results/container_rehearsal.json` | `f6bfba6` |
+| [Real agent, pilot](bench/results/study_pilot.json) | `uv run python -m blamebox.study bench/study/study.toml truth --repeats 1 --max-dollars 3 --save runs/study/pilot.json --out runs/study` | `57342c1` |
+| [Real agent, each planted change alone](bench/results/study_truth.json) | `uv run python -m blamebox.study bench/study/study.toml truth --out runs/study --max-dollars 29 --save bench/results/study_truth.json` | `ef5e7d3` |
+| [Real agent, the searches](bench/results/study_search.json) | `uv run python -m blamebox.study bench/study/study.toml search --out runs/study --max-dollars 29 --save bench/results/study_search.json` | `ef5e7d3` |
+| [Real agent, the whole bad configs](bench/results/study_followup.json) | `uv run python -m blamebox.study bench/study/followup.toml followup --out runs/study --max-dollars 29 --save bench/results/study_followup.json` | `5353eec` |
 <!-- /sources -->
 
-On a busy laptop with 12 cores, the first took 14 minutes and the second an hour and a half with Docker. Neither needs an API key. The settings of the simpler methods come from `bench/tune.py` and `bench/tune_container.py`, on seeds the benchmarks don't use.
+On a busy laptop with 12 cores, the first took 14 minutes and the second an hour and a half with Docker. Neither needs an API key. The four runs of the real agent do. They took about eight hours in all, and need `docker build -t blamebox-study-base:1 bench/study/base` first. Their trials are in [`bench/results/study_logs`](bench/results/study_logs). The settings of the simpler methods come from `bench/tune.py` and `bench/tune_container.py`, on seeds the benchmarks don't use.
 
 ## Development
 
