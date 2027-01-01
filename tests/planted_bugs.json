@@ -121,5 +121,7 @@
  {"file": "src/blamebox/reading.py", "why": "dies on a run file that describes no run", "find": "<= about.keys()", "replace": "is None", "test": "tests/test_cli.py::test_a_run_file_without_its_run_is_named"},
  {"file": "src/blamebox/config.py", "why": "lets a password in an argument through", "find": "(?i:password|passwd|", "replace": "(?i:passwd|", "test": "tests/test_config.py::test_refuses_a_secret_written_into_the_file"},
  {"file": "src/blamebox/simbench.py", "why": "ends the check of a name after one round", "find": "if found.settled or not world.left:", "replace": "if True:", "test": "tests/test_benchmark.py::test_confirming_backs_a_right_name_and_catches_a_wrong_one"},
- {"file": "src/blamebox/worlds.py", "why": "builds a need in both directions when one is asked for", "find": "\"needs\": (1.0 * (has_a & ~has_b)", "replace": "\"needs\": (1.0 * (has_a ^ has_b)", "test": "tests/test_benchmark.py::test_worlds_are_broken_the_way_they_say"}
+ {"file": "src/blamebox/worlds.py", "why": "builds a need in both directions when one is asked for", "find": "\"needs\": (1.0 * (has_a & ~has_b)", "replace": "\"needs\": (1.0 * (has_a ^ has_b)", "test": "tests/test_benchmark.py::test_worlds_are_broken_the_way_they_say"},
+ {"file": "pyproject.toml", "why": "puts everything in the folder into the source archive", "find": "only-include = [\"src/blamebox\", \"README.md\", \"LICENSE\"]", "replace": "", "test": "tests/test_package.py::test_the_source_archive_holds_only_the_tool"},
+ {"file": "pyproject.toml", "why": "leaves links that only work on GitHub on the PyPI page", "find": "pattern = '\\]\\((?!https?:|#)'", "replace": "pattern = 'no such link'", "test": "tests/test_package.py::test_every_link_on_the_pypi_page_is_a_full_address"}
 ]

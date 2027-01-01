@@ -2,7 +2,7 @@
 name = "blamebox"
 version = "0.1.0"
 description = "Find which change made your coding agent worse, by running mixed configs on real container tasks."
-readme = "README.md"
+dynamic = ["readme"]
 requires-python = ">=3.12,<3.13"
 license = "Apache-2.0"
 dependencies = [
@@ -10,6 +10,9 @@ dependencies = [
     "numpy>=2.0",
     "pyyaml>=6.0.2",
 ]
+
+[project.urls]
+Repository = "https://github.com/norbertesekiel47/blamebox"
 
 [project.scripts]
 blamebox = "blamebox.cli:main"
@@ -23,11 +26,32 @@ dev = [
 ]
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "hatch-fancy-pypi-readme>=25.1"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/blamebox"]
+
+# The only files in the source archive, next to this one. Anything else in the folder stays out.
+[tool.hatch.build.targets.sdist]
+only-include = ["src/blamebox", "README.md", "LICENSE"]
+
+# The README's own links work on GitHub. On PyPI they need the full address.
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+fragments = [{ path = "README.md" }]
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '(!\[[^\]]*\]\()(?!https?:)'
+replacement = '\1https://raw.githubusercontent.com/norbertesekiel47/blamebox/main/'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\((?!https?:|#)'
+replacement = '](https://github.com/norbertesekiel47/blamebox/blob/main/'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\(#'
+replacement = '](https://github.com/norbertesekiel47/blamebox#'
 
 [tool.ruff]
 line-length = 100

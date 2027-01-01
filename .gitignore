@@ -1,6 +1,7 @@
 # Upstream Harbor, for reading only. Never committed here.
 reference/
 .venv/
+PROMPT.md
 .scratch/
 .100x/
 .env
